@@ -1,6 +1,7 @@
 package org.example.achat.inventory.api;
 
 import org.example.achat.inventory.application.ProductNotFoundException;
+import org.example.achat.inventory.application.ProductReferenceRejectedException;
 import org.example.achat.inventory.application.ProductServiceUnavailableException;
 import org.example.achat.inventory.application.StockInUseException;
 import org.example.achat.inventory.application.StockNotFoundException;
@@ -20,6 +21,11 @@ public class StockExceptionHandler {
     @ExceptionHandler(ProductNotFoundException.class)
     public ProblemDetail handleProductNotFound(ProductNotFoundException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(ProductReferenceRejectedException.class)
+    public ProblemDetail handleProductReferenceRejected(ProductReferenceRejectedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
     }
 
     @ExceptionHandler(ProductServiceUnavailableException.class)

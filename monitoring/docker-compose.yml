@@ -1,0 +1,74 @@
+name: achat-monitoring
+
+# Monitoring stack: Prometheus + Grafana.
+#
+# Run from this directory so the .env file is picked up automatically:
+#   cd monitoring
+#   docker compose up -d
+#
+# Copy .env.example to .env and set GRAFANA_ADMIN_PASSWORD before starting.
+# No default administrator password is stored in source control.
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    container_name: achat-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    volumes:
+      - ./prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - monitoring
+
+  zipkin:
+    image: openzipkin/zipkin:3.5.1
+    container_name: achat-zipkin
+    environment:
+      STORAGE_TYPE: mem
+    ports:
+      - "9411:9411"
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:13.3.1
+    container_name: achat-grafana
+    depends_on:
+      - prometheus
+    environment:
+      # Credentials are required and come from monitoring/.env (never hardcoded).
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in monitoring/.env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in monitoring/.env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/system-overview.json
+      # Used by the provisioned datasource (Docker service DNS name).
+      PROMETHEUS_URL: http://prometheus:9090
+      # Used by the dashboard provider (${GRAFANA_DASHBOARDS_PATH} in dashboards.yml).
+      GRAFANA_DASHBOARDS_PATH: /var/lib/grafana/dashboards
+    volumes:
+      # Persistent Grafana data (users, sessions, alerts, dashboard edits).
+      - grafana-data:/var/lib/grafana
+      # Declarative, reproducible provisioning.
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports:
+      - "3000:3000"
+    networks:
+      - monitoring
+
+volumes:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  monitoring:
+    driver: bridge

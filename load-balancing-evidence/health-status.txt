@@ -1,0 +1,4 @@
+port 8082 HTTP 200
+port 8092 HTTP 200
+port 8083 HTTP 200
+port 8080 FAILED: Le serveur distant a retourné une erreur : (404) Introuvable.

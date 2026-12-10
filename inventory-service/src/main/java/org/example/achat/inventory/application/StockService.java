@@ -8,6 +8,7 @@ import org.example.achat.inventory.infrastructure.persistence.StockProductAssign
 import org.example.achat.inventory.infrastructure.persistence.StockRepository;
 import org.example.achat.inventory.infrastructure.product.ProductClient;
 import org.example.achat.inventory.infrastructure.product.dto.ProductResponse;
+import org.example.achat.inventory.infrastructure.resilience.RemoteCallExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,14 +20,17 @@ public class StockService {
     private final StockRepository stockRepository;
     private final StockProductAssignmentRepository assignmentRepository;
     private final ProductClient productClient;
+    private final RemoteCallExecutor remoteCallExecutor;
 
     public StockService(
             StockRepository stockRepository,
             StockProductAssignmentRepository assignmentRepository,
-            ProductClient productClient) {
+            ProductClient productClient,
+            RemoteCallExecutor remoteCallExecutor) {
         this.stockRepository = stockRepository;
         this.assignmentRepository = assignmentRepository;
         this.productClient = productClient;
+        this.remoteCallExecutor = remoteCallExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -97,18 +101,36 @@ public class StockService {
     }
 
     private ProductResponse findProduct(Long productId) {
-        try {
-            ProductResponse product = productClient.getProduct(productId);
-            if (product == null) {
-                throw new ProductServiceUnavailableException(
-                        new IllegalStateException("Product Service returned an empty response"));
-            }
-            return product;
-        } catch (FeignException.NotFound exception) {
-            throw new ProductNotFoundException(productId);
-        } catch (FeignException exception) {
-            throw new ProductServiceUnavailableException(exception);
+        ProductResponse product = remoteCallExecutor.execute(
+                "productService",
+                () -> productClient.getProduct(productId),
+                failure -> productLookupFallback(productId, failure));
+        if (product == null) {
+            return productLookupFallback(
+                    productId, new IllegalStateException("Product Service returned an empty response"));
         }
+        return product;
+    }
+
+    /**
+     * Fail-closed fallback for the protected Product lookup. It never substitutes
+     * catalog data: a 404 is a missing reference, another 4xx is a downstream
+     * business rejection, and every other terminal failure is unavailability.
+     */
+    private ProductResponse productLookupFallback(Long productId, Throwable failure) {
+        if (failure instanceof FeignException.NotFound) {
+            throw new ProductNotFoundException(productId);
+        }
+        if (isBusinessRejection(failure)) {
+            throw new ProductReferenceRejectedException(productId, failure);
+        }
+        throw new ProductServiceUnavailableException(failure);
+    }
+
+    private boolean isBusinessRejection(Throwable failure) {
+        return failure instanceof FeignException feign
+                && feign.status() >= 400
+                && feign.status() < 500;
     }
 
     private void apply(Stock stock, StockRequest request) {

@@ -1,0 +1,2 @@
+instanceId=product-service:8082 status=UP port=8082
+instanceId=product-service:8092 status=UP port=8092

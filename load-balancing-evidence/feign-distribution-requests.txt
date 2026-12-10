@@ -1,0 +1,10 @@
+feign request 1 status=200 productId=1 stockId=2
+feign request 2 status=200 productId=1 stockId=2
+feign request 3 status=200 productId=1 stockId=2
+feign request 4 status=200 productId=1 stockId=2
+feign request 5 status=200 productId=1 stockId=2
+feign request 6 status=200 productId=1 stockId=2
+feign request 7 FAILED: Le serveur distant a retourné une erreur : (503) Serveur non disponible.
+feign request 8 FAILED: Le serveur distant a retourné une erreur : (503) Serveur non disponible.
+feign request 9 FAILED: Le serveur distant a retourné une erreur : (503) Serveur non disponible.
+feign request 10 FAILED: Le serveur distant a retourné une erreur : (503) Serveur non disponible.

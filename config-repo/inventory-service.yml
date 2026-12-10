@@ -18,6 +18,48 @@ spring:
           product-service:
             connectTimeout: 2000
             readTimeout: 3000
+resilience4j:
+  retry:
+    configs:
+      remoteService:
+        maxAttempts: 3
+        waitDuration: 500ms
+        retryExceptions:
+          - feign.FeignException$FeignServerException
+          - feign.RetryableException
+        ignoreExceptions:
+          - feign.FeignException$FeignClientException
+    instances:
+      productService:
+        baseConfig: remoteService
+  ratelimiter:
+    configs:
+      remoteService:
+        limitForPeriod: 5
+        limitRefreshPeriod: 1s
+        timeoutDuration: 100ms
+    instances:
+      productService:
+        baseConfig: remoteService
+  circuitbreaker:
+    configs:
+      remoteService:
+        slidingWindowType: COUNT_BASED
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 5s
+        permittedNumberOfCallsInHalfOpenState: 2
+        automaticTransitionFromOpenToHalfOpenEnabled: false
+        recordExceptions:
+          - feign.FeignException$FeignServerException
+          - feign.RetryableException
+        ignoreExceptions:
+          - feign.FeignException$FeignClientException
+          - io.github.resilience4j.ratelimiter.RequestNotPermitted
+    instances:
+      productService:
+        baseConfig: remoteService
 
 server:
   port: ${INVENTORY_SERVICE_PORT:8083}
@@ -35,7 +77,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+      base-path: /actuator
   endpoint:
     health:
       probes:
@@ -44,3 +87,32 @@ management:
       group:
         readiness:
           include: readinessState,db
+  # Dedicated loopback-only management connector keeps actuator off the public
+  # service port. Prometheus scrapes from the same host.
+  server:
+    port: ${INVENTORY_MANAGEMENT_PORT:9083}
+    address: 127.0.0.1
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s
+  tracing:
+    enabled: true
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+    propagation:
+      produce: W3C,B3
+      consume: W3C,B3,B3_MULTI
+    export:
+      enabled: true
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+# Trace/span IDs in logs for correlation with Zipkin.
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

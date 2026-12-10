@@ -1,72 +1,79 @@
 package org.example.achat.procurement.application;
 
-import org.example.achat.procurement.api.dto.InvoiceRequest;
+import org.axonframework.commandhandling.gateway.CommandGateway;
+import org.axonframework.queryhandling.QueryGateway;
 import org.example.achat.procurement.api.dto.InvoiceLineRequest;
+import org.example.achat.procurement.api.dto.InvoiceRequest;
 import org.example.achat.procurement.api.dto.InvoiceResponse;
 import org.example.achat.procurement.api.dto.ProductResponse;
-import org.example.achat.procurement.domain.Invoice;
-import org.example.achat.procurement.domain.InvoiceLine;
-import org.example.achat.procurement.domain.InvoiceOperatorAssignment;
+import org.example.achat.procurement.cqrs.InvoiceIdGenerator;
+import org.example.achat.procurement.cqrs.command.AssignOperatorCommand;
+import org.example.achat.procurement.cqrs.command.CancelInvoiceCommand;
+import org.example.achat.procurement.cqrs.command.CreateInvoiceCommand;
+import org.example.achat.procurement.cqrs.line.InvoiceLineData;
+import org.example.achat.procurement.cqrs.query.InvoiceQueries.FindInvoiceByIdQuery;
+import org.example.achat.procurement.cqrs.query.InvoiceQueries.InvoiceLookupResult;
 import org.example.achat.procurement.infrastructure.client.OperatorClient;
 import org.example.achat.procurement.infrastructure.client.ProductClient;
 import org.example.achat.procurement.infrastructure.client.SupplierClient;
-import org.example.achat.procurement.infrastructure.persistence.InvoiceOperatorAssignmentRepository;
 import org.example.achat.procurement.infrastructure.persistence.InvoiceRepository;
+import org.example.achat.procurement.infrastructure.resilience.RemoteCallExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
+/**
+ * Command-side application service. External references are still validated synchronously with
+ * OpenFeign + Resilience4j; once validation succeeds the state change is expressed as an Axon
+ * command and the REST response is read back from the projected query model.
+ */
 @Service
 @Transactional
 public class InvoiceCommandService {
 
     private final InvoiceRepository repository;
-    private final InvoiceOperatorAssignmentRepository assignmentRepository;
     private final SupplierClient supplierClient;
     private final OperatorClient operatorClient;
     private final ProductClient productClient;
-    private final InvoicePersistenceService persistence;
-    private final InvoiceResponseMapper responseMapper;
+    private final RemoteCallExecutor remoteCallExecutor;
+    private final CommandGateway commandGateway;
+    private final QueryGateway queryGateway;
+    private final InvoiceIdGenerator idGenerator;
 
     public InvoiceCommandService(
             InvoiceRepository repository,
-            InvoiceOperatorAssignmentRepository assignmentRepository,
             SupplierClient supplierClient,
             OperatorClient operatorClient,
             ProductClient productClient,
-            InvoicePersistenceService persistence,
-            InvoiceResponseMapper responseMapper) {
+            RemoteCallExecutor remoteCallExecutor,
+            CommandGateway commandGateway,
+            QueryGateway queryGateway,
+            InvoiceIdGenerator idGenerator) {
         this.repository = repository;
-        this.assignmentRepository = assignmentRepository;
         this.supplierClient = supplierClient;
         this.operatorClient = operatorClient;
         this.productClient = productClient;
-        this.persistence = persistence;
-        this.responseMapper = responseMapper;
+        this.remoteCallExecutor = remoteCallExecutor;
+        this.commandGateway = commandGateway;
+        this.queryGateway = queryGateway;
+        this.idGenerator = idGenerator;
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public InvoiceResponse create(InvoiceRequest request) {
         if (request.fournisseurId() != null) {
-            try {
-                supplierClient.findSupplier(request.fournisseurId());
-            } catch (feign.FeignException.NotFound exception) {
-                throw new ExternalReferenceNotFoundException("Fournisseur", request.fournisseurId());
-            } catch (feign.FeignException exception) {
-                throw new DependencyUnavailableException("supplier", exception);
-            }
+            remoteCallExecutor.execute(
+                    "supplierService",
+                    () -> supplierClient.findSupplier(request.fournisseurId()),
+                    failure -> ExternalReferenceFallbacks.referenceFallback(
+                            "supplier", "Fournisseur", request.fournisseurId(), failure));
         }
-        Invoice invoice = new Invoice();
-        invoice.setMontantRemise(request.montantRemise());
-        invoice.setMontantFacture(request.montantFacture());
-        invoice.setDateCreationFacture(request.dateCreationFacture());
-        invoice.setDateDerniereModificationFacture(request.dateDerniereModificationFacture());
-        invoice.setArchivee(request.archivee());
-        invoice.setFournisseurId(request.fournisseurId());
-        List<InvoiceLine> lines = new ArrayList<>();
+
+        List<InvoiceLineData> lines = new ArrayList<>();
         float invoiceTotal = 0;
         float invoiceDiscount = 0;
         if (request.detailsFacture() != null) {
@@ -76,69 +83,83 @@ public class InvoiceCommandService {
                 float discount = (grossTotal * lineRequest.pourcentageRemise()) / 100;
                 float netTotal = grossTotal - discount;
 
-                InvoiceLine line = new InvoiceLine();
-                line.setQteCommandee(lineRequest.qteCommandee());
-                line.setPourcentageRemise(lineRequest.pourcentageRemise());
-                line.setMontantRemise(discount);
-                line.setPrixTotalDetail(netTotal);
-                line.setProductId(product.idProduit());
-                line.setProductCode(product.codeProduit());
-                line.setProductLabel(product.libelleProduit());
-                line.setProductPrice(product.prix());
-                line.setProductStockId(product.stockId());
-                line.setProductCategoryId(product.categorieProduitId());
-                lines.add(line);
+                lines.add(new InvoiceLineData(
+                        lineRequest.qteCommandee(),
+                        lineRequest.pourcentageRemise(),
+                        discount,
+                        netTotal,
+                        product.idProduit(),
+                        product.codeProduit(),
+                        product.libelleProduit(),
+                        product.prix(),
+                        product.stockId(),
+                        product.categorieProduitId()));
 
                 invoiceTotal += netTotal;
                 invoiceDiscount += discount;
             }
         }
         if (!lines.isEmpty()) {
-            invoice.setMontantFacture(invoiceTotal);
-            invoice.setMontantRemise(invoiceDiscount);
+            invoiceTotal = lines.stream().reduce(0f, (t, l) -> t + l.prixTotalDetail(), Float::sum);
+            invoiceDiscount = lines.stream().reduce(0f, (t, l) -> t + l.montantRemise(), Float::sum);
         }
-        return responseMapper.toResponse(persistence.save(invoice, lines));
+
+        Long invoiceId = idGenerator.nextId();
+        commandGateway.sendAndWait(new CreateInvoiceCommand(
+                invoiceId,
+                lines.isEmpty() ? request.montantRemise() : invoiceDiscount,
+                lines.isEmpty() ? request.montantFacture() : invoiceTotal,
+                request.dateCreationFacture(),
+                request.dateDerniereModificationFacture(),
+                request.archivee(),
+                request.fournisseurId(),
+                lines));
+
+        // Subscribing projector has already updated the query model when sendAndWait returns.
+        CompletableFuture<InvoiceLookupResult> response = queryGateway.query(
+                new FindInvoiceByIdQuery(invoiceId),
+                org.axonframework.messaging.responsetypes.ResponseTypes.instanceOf(
+                        InvoiceLookupResult.class));
+        return response.join().invoice();
     }
 
     public void cancel(Long id) {
-        repository.findById(id).ifPresent(invoice -> {
-            invoice.setArchivee(true);
-            repository.save(invoice);
-        });
+        // Preserve the legacy no-op behaviour for unknown invoices.
+        if (!repository.existsById(id)) {
+            return;
+        }
+        commandGateway.sendAndWait(new CancelInvoiceCommand(id));
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public void assignOperator(Long operatorId, Long invoiceId) {
-        Invoice invoice = repository.findById(invoiceId)
-                .orElseThrow(() -> new InvoiceNotFoundException(invoiceId));
-        try {
-            operatorClient.findOperator(operatorId);
-        } catch (feign.FeignException.NotFound exception) {
-            throw new ExternalReferenceNotFoundException("Operateur", operatorId);
-        } catch (feign.FeignException exception) {
-            throw new DependencyUnavailableException("user", exception);
+        if (!repository.existsById(invoiceId)) {
+            throw new InvoiceNotFoundException(invoiceId);
         }
-        InvoiceOperatorAssignment assignment = new InvoiceOperatorAssignment();
-        assignment.setInvoice(invoice);
-        assignment.setOperatorId(operatorId);
-        assignmentRepository.save(assignment);
+        remoteCallExecutor.execute(
+                "userService",
+                () -> operatorClient.findOperator(operatorId),
+                failure -> ExternalReferenceFallbacks.referenceFallback(
+                        "user", "Operateur", operatorId, failure));
+        commandGateway.sendAndWait(new AssignOperatorCommand(invoiceId, operatorId));
     }
 
     private ProductResponse findProduct(Long productId) {
-        try {
-            ProductResponse product = productClient.findProduct(productId);
-            if (product == null
-                    || product.idProduit() == null
-                    || !productId.equals(product.idProduit())
-                    || product.prix() == null) {
-                throw new DependencyUnavailableException(
-                        "product", new IllegalStateException("Product Service returned an invalid response"));
-            }
-            return product;
-        } catch (feign.FeignException.NotFound exception) {
-            throw new ExternalReferenceNotFoundException("Produit", productId);
-        } catch (feign.FeignException exception) {
-            throw new DependencyUnavailableException("product", exception);
+        ProductResponse product = remoteCallExecutor.execute(
+                "productService",
+                () -> productClient.findProduct(productId),
+                failure -> ExternalReferenceFallbacks.referenceFallback(
+                        "product", "Produit", productId, failure));
+        if (product == null
+                || product.idProduit() == null
+                || !productId.equals(product.idProduit())
+                || product.prix() == null) {
+            return ExternalReferenceFallbacks.referenceFallback(
+                    "product",
+                    "Produit",
+                    productId,
+                    new IllegalStateException("Product Service returned an invalid response"));
         }
+        return product;
     }
 }

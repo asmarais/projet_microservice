@@ -1,0 +1,797 @@
+{
+  "info": {
+    "_postman_id": "a5f3e3f0-3ab4-4e0f-9a2e-9f1b6c0d7b42",
+    "name": "Achat Microservices - API Collection",
+    "description": "REST API examples for the Achat microservices assignment.\n\nBase URLs: API Gateway http://localhost:8080 (variable {{gatewayUrl}}); direct services product 8082, inventory 8083, supplier 8084, user 8085, procurement 8086, payment 8087.\n\nIMPORTANT: the collection-level bearer token ({{bearerToken}}) is a PLACEHOLDER. Authentication/authorization is NOT implemented in these services; sending the header does not currently grant or restrict access. Replace the variable only when a security layer is added.\n\nOpenAPI docs: gateway Swagger UI at {{gatewayUrl}}/swagger-ui.html and per-service specs at {{gatewayUrl}}/api/<service>/v3/api-docs (see the Documentation folder).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{bearerToken}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://localhost:8080",
+      "type": "string"
+    },
+    {
+      "key": "productUrl",
+      "value": "http://localhost:8082",
+      "type": "string"
+    },
+    {
+      "key": "inventoryUrl",
+      "value": "http://localhost:8083",
+      "type": "string"
+    },
+    {
+      "key": "supplierUrl",
+      "value": "http://localhost:8084",
+      "type": "string"
+    },
+    {
+      "key": "userUrl",
+      "value": "http://localhost:8085",
+      "type": "string"
+    },
+    {
+      "key": "procurementUrl",
+      "value": "http://localhost:8086",
+      "type": "string"
+    },
+    {
+      "key": "paymentUrl",
+      "value": "http://localhost:8087",
+      "type": "string"
+    },
+    {
+      "key": "bearerToken",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 - Documentation",
+      "description": "Swagger UI and OpenAPI JSON endpoints",
+      "item": [
+        {
+          "name": "Gateway Swagger UI",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/swagger-ui.html",
+            "description": "Swagger UI served by springdoc-webflux on the gateway itself."
+          }
+        },
+        {
+          "name": "Gateway OpenAPI JSON",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/v3/api-docs",
+            "description": "OpenAPI document of the gateway (documentation hub description)."
+          }
+        },
+        {
+          "name": "Product docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/product/v3/api-docs",
+            "description": "Proxied to PRODUCT-SERVICE /v3/api-docs (documentation route order -5)."
+          }
+        },
+        {
+          "name": "Inventory docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/inventory/v3/api-docs"
+          }
+        },
+        {
+          "name": "Supplier docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/supplier/v3/api-docs"
+          }
+        },
+        {
+          "name": "User docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/user/v3/api-docs"
+          }
+        },
+        {
+          "name": "Procurement docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/procurement/v3/api-docs"
+          }
+        },
+        {
+          "name": "Payment docs via gateway",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/payment/v3/api-docs"
+          }
+        },
+        {
+          "name": "Product docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Inventory docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{inventoryUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Supplier docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{supplierUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "User docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{userUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Procurement docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{procurementUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Payment docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{paymentUrl}}/v3/api-docs"
+          }
+        },
+        {
+          "name": "Config Server docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:8888/v3/api-docs"
+          }
+        },
+        {
+          "name": "Discovery Server docs (direct)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "http://localhost:8761/v3/api-docs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "01 - Product Service",
+      "description": "Products and product categories",
+      "item": [
+        {
+          "name": "List products",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits"
+          }
+        },
+        {
+          "name": "Get product by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits/1"
+          }
+        },
+        {
+          "name": "Create product",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codeProduit\": \"P-100\",\n  \"libelleProduit\": \"Ordinateur portable\",\n  \"prix\": 1250.0,\n  \"dateCreation\": \"2026-01-15\",\n  \"dateDerniereModification\": \"2026-01-15\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update product",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/produits/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codeProduit\": \"P-100\",\n  \"libelleProduit\": \"Ordinateur portable (revision)\",\n  \"prix\": 1199.0,\n  \"dateCreation\": \"2026-01-15\",\n  \"dateDerniereModification\": \"2026-02-01\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete product",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits/1"
+          }
+        },
+        {
+          "name": "List product categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/categories-produits"
+          }
+        },
+        {
+          "name": "Create product category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/categories-produits",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codeCategorie\": \"CAT-1\",\n  \"libelleCategorie\": \"Informatique\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "List products (direct service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{productUrl}}/produits"
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 - Inventory Service",
+      "description": "Stocks and product assignments",
+      "item": [
+        {
+          "name": "List stocks",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/stocks"
+          }
+        },
+        {
+          "name": "Get stock by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/stocks/1"
+          }
+        },
+        {
+          "name": "Create stock",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/stocks",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libelleStock\": \"Stock principal\",\n  \"qte\": 100,\n  \"qteMin\": 10\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update stock",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/stocks/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"libelleStock\": \"Stock principal\",\n  \"qte\": 80,\n  \"qteMin\": 15\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete stock",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/stocks/1"
+          }
+        },
+        {
+          "name": "Assign product to stock",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/produits/1/stock/1",
+            "description": "Gateway route /api/produits/*/stock/* (PUT) forwards to INVENTORY-SERVICE."
+          }
+        },
+        {
+          "name": "List stocks (direct service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{inventoryUrl}}/stocks"
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 - Supplier Service",
+      "description": "Suppliers and activity sectors",
+      "item": [
+        {
+          "name": "List suppliers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/fournisseurs"
+          }
+        },
+        {
+          "name": "Get supplier by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/fournisseurs/1"
+          }
+        },
+        {
+          "name": "Create supplier",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/fournisseurs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"F-100\",\n  \"libelle\": \"Fournisseur Exemple\",\n  \"categorieFournisseur\": \"ORDINAIRE\",\n  \"detailFournisseur\": {\n    \"email\": \"contact@example.com\",\n    \"dateDebutCollaboration\": \"2026-01-01\",\n    \"adresse\": \"12 rue de l'Exemple, Paris\",\n    \"matricule\": \"MAT-100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update supplier",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/fournisseurs/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"F-100\",\n  \"libelle\": \"Fournisseur Exemple SA\",\n  \"categorieFournisseur\": \"CONVENTIONNE\",\n  \"detailFournisseur\": {\n    \"email\": \"contact@example.com\",\n    \"dateDebutCollaboration\": \"2026-01-01\",\n    \"adresse\": \"12 rue de l'Exemple, Paris\",\n    \"matricule\": \"MAT-100\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete supplier",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/fournisseurs/1"
+          }
+        },
+        {
+          "name": "Assign activity sector to supplier",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/fournisseurs/1/secteurs-activite/1"
+          }
+        },
+        {
+          "name": "List activity sectors",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/secteurs-activite"
+          }
+        },
+        {
+          "name": "Create activity sector",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/secteurs-activite",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"codeSecteurActivite\": \"SA-1\",\n  \"libelleSecteurActivite\": \"Informatique\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 - User Service",
+      "description": "Operator profiles",
+      "item": [
+        {
+          "name": "List operators",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/operateurs"
+          }
+        },
+        {
+          "name": "Get operator by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/operateurs/1"
+          }
+        },
+        {
+          "name": "Create operator",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/operateurs",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Marie\",\n  \"password\": \"change-me\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update operator",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/operateurs/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"nom\": \"Dupont\",\n  \"prenom\": \"Marie-Claire\",\n  \"password\": \"change-me\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete operator",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/operateurs/1"
+          }
+        },
+        {
+          "name": "List operators (direct service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{userUrl}}/operateurs"
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 - Procurement Service",
+      "description": "Supplier invoice lifecycle",
+      "item": [
+        {
+          "name": "List invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/retrieve-all-factures"
+          }
+        },
+        {
+          "name": "Get invoice by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/retrieve-facture/1"
+          }
+        },
+        {
+          "name": "Create invoice",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/facture/add-facture",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montantRemise\": 10.0,\n  \"montantFacture\": 500.0,\n  \"dateCreationFacture\": \"2026-02-01\",\n  \"dateDerniereModificationFacture\": \"2026-02-01\",\n  \"archivee\": false,\n  \"fournisseurId\": 1,\n  \"detailsFacture\": [\n    {\n      \"qteCommandee\": 2,\n      \"pourcentageRemise\": 5,\n      \"produit\": {\n        \"idProduit\": 1\n      }\n    }\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Cancel invoice",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/cancel-facture/1"
+          }
+        },
+        {
+          "name": "List invoices by supplier",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/getFactureByFournisseur/1"
+          }
+        },
+        {
+          "name": "Assign operator to invoice",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/assignOperateurToFacture/1/1"
+          }
+        },
+        {
+          "name": "Payment eligibility (direct internal API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{procurementUrl}}/internal/v1/invoices/1/payment-eligibility",
+            "description": "Internal service-to-service endpoint; not exposed by the gateway business routes."
+          }
+        },
+        {
+          "name": "Invoice total for period (direct internal API)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{procurementUrl}}/internal/v1/invoices/total?startDate=2026-01-01&endDate=2026-12-31",
+            "description": "Internal reporting endpoint used by the payment service."
+          }
+        },
+        {
+          "name": "List invoices (direct service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{procurementUrl}}/facture/retrieve-all-factures"
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 - Payment Service",
+      "description": "Settlements and recovery reporting",
+      "item": [
+        {
+          "name": "List settlements",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reglements"
+          }
+        },
+        {
+          "name": "Get settlement by id",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reglements/1"
+          }
+        },
+        {
+          "name": "Create settlement",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/reglements",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montantPaye\": 250.0,\n  \"montantRestant\": 240.0,\n  \"payee\": false,\n  \"dateReglement\": \"2026-02-10\",\n  \"factureId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Update settlement",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/api/reglements/1",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"montantPaye\": 490.0,\n  \"montantRestant\": 0.0,\n  \"payee\": true,\n  \"dateReglement\": \"2026-02-15\",\n  \"factureId\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          }
+        },
+        {
+          "name": "Delete settlement",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reglements/1"
+          }
+        },
+        {
+          "name": "List settlements by invoice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reglements/facture/1"
+          }
+        },
+        {
+          "name": "Revenue for period",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/reglements/revenue?startDate=2026-01-01&endDate=2026-12-31"
+          }
+        },
+        {
+          "name": "Recovery rate for period",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{gatewayUrl}}/api/facture/pourcentageRecouvrement/2026-01-01/2026-12-31",
+            "description": "Compatibility route /api/facture/pourcentageRecouvrement/** -> PAYMENT-SERVICE."
+          }
+        },
+        {
+          "name": "Internal revenue (direct service)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{paymentUrl}}/internal/v1/settlements/revenue?startDate=2026-01-01&endDate=2026-12-31"
+          }
+        }
+      ]
+    }
+  ]
+}

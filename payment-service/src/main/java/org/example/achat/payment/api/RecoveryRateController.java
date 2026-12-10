@@ -1,4 +1,6 @@
 package org.example.achat.payment.api;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import org.example.achat.payment.application.SettlementApplicationService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -11,6 +13,7 @@ import java.time.LocalDate;
 
 @RestController
 @RequestMapping("/facture")
+@Tag(name = "Recovery rate", description = "Recovery rate calculation")
 public class RecoveryRateController {
 
     private final SettlementApplicationService service;
@@ -19,6 +22,7 @@ public class RecoveryRateController {
         this.service = service;
     }
 
+    @Operation(summary = "Compute the recovery rate for a period")
     @GetMapping("/pourcentageRecouvrement/{startDate}/{endDate}")
     public float recoveryRate(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,

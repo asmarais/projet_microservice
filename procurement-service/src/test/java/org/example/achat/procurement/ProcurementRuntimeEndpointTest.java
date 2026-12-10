@@ -2,6 +2,7 @@ package org.example.achat.procurement;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.axonframework.eventsourcing.eventstore.EventStore;
 import org.junit.jupiter.api.Test;
 import org.example.achat.procurement.api.dto.OperatorReferenceResponse;
 import org.example.achat.procurement.api.dto.ProductResponse;
@@ -20,6 +21,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -33,7 +36,12 @@ import static org.mockito.Mockito.when;
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "spring.flyway.enabled=false",
         "spring.cloud.openfeign.client.config.default.connectTimeout=1000",
-        "spring.cloud.openfeign.client.config.default.readTimeout=1000"
+        "spring.cloud.openfeign.client.config.default.readTimeout=1000",
+        "resilience4j.retry.instances.productService.max-attempts=3",
+        "resilience4j.retry.instances.productService.wait-duration=500ms",
+        "resilience4j.retry.instances.productService.retry-exceptions[0]=feign.FeignException$FeignServerException",
+        "resilience4j.retry.instances.productService.retry-exceptions[1]=feign.RetryableException",
+        "resilience4j.retry.instances.productService.ignore-exceptions[0]=feign.FeignException$FeignClientException"
 })
 class ProcurementRuntimeEndpointTest {
 
@@ -51,6 +59,9 @@ class ProcurementRuntimeEndpointTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private EventStore eventStore;
 
     private final HttpClient http = HttpClient.newHttpClient();
 
@@ -77,6 +88,16 @@ class ProcurementRuntimeEndpointTest {
                 .isEqualTo(42L);
         assertThat(invoice.get("detailsFacture").get(0).get("prixTotalDetail").floatValue())
                 .isEqualTo(13.5f);
+
+        // CQRS: the command produced a stored domain event in the event store.
+        var events = eventStore.readEvents(String.valueOf(invoiceId));
+        int eventCount = 0;
+        while (events.hasNext()) {
+            assertThat(events.next().getPayload()).isInstanceOf(
+                    org.example.achat.procurement.cqrs.event.InvoiceCreatedEvent.class);
+            eventCount++;
+        }
+        assertThat(eventCount).isEqualTo(1);
 
         HttpResponse<String> allInvoices = request("GET", "/facture/retrieve-all-factures", null);
         assertThat(allInvoices.statusCode()).isEqualTo(200);
@@ -111,6 +132,7 @@ class ProcurementRuntimeEndpointTest {
                         + "\"produit\":{\"idProduit\":404}}]}");
 
         assertThat(response.statusCode()).isEqualTo(404);
+        verify(productClient, times(1)).findProduct(404L);
     }
 
     private HttpResponse<String> request(String method, String path, String body) throws Exception {

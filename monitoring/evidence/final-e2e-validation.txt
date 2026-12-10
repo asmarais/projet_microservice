@@ -1,0 +1,33 @@
+﻿Final end-to-end validation - 2026-11-18T17:34:42.9663301+01:00
+All requests through API Gateway http://localhost:8080 unless noted.
+
+GET /api/produits                                                  -> 200 (123 bytes)
+GET /api/categories-produits                                       -> 200 (2 bytes)
+GET /api/stocks                                                    -> 200 (121 bytes)
+GET /api/fournisseurs                                              -> 200 (157 bytes)
+GET /api/secteurs-activite                                         -> 200 (2 bytes)
+GET /api/operateurs                                                -> 200 (65 bytes)
+GET /api/facture/retrieve-all-factures                             -> 200 (1222 bytes)
+GET /api/reglements                                                -> 200 (229 bytes)
+GET /api/facture/pourcentageRecouvrement/2026-01-01/2026-12-31     -> 200 (9 bytes)
+
+Prometheus targets: 11/11 UP
+  api-gateway                  up
+  config-server                up
+  eureka-server                up
+  inventory-service            up
+  payment-service              up
+  procurement-service          up
+  product-service              up
+  product-service              up
+  prometheus                   up
+  supplier-service             up
+  user-service                 up
+
+Zipkin services: 9 -> api-gateway, config-server, discovery-server, inventory-service, payment-service, procurement-service, product-service, supplier-service, user-service
+
+Eureka applications: 7 -> SUPPLIER-SERVICE, API-GATEWAY, PAYMENT-SERVICE, INVENTORY-SERVICE, PROCUREMENT-SERVICE, PRODUCT-SERVICE, USER-SERVICE
+
+Note: the first recovery-rate probe returned 422 because Feign serialised LocalDate
+query parameters in Jackson array form. InvoiceClient now sends ISO strings;
+after rebuilding/restarting Payment the same request returns 200 (21.276596).

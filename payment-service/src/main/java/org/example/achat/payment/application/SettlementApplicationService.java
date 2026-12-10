@@ -7,6 +7,7 @@ import org.example.achat.payment.api.dto.SettlementResponse;
 import org.example.achat.payment.domain.Settlement;
 import org.example.achat.payment.infrastructure.client.InvoiceClient;
 import org.example.achat.payment.infrastructure.persistence.SettlementRepository;
+import org.example.achat.payment.infrastructure.resilience.RemoteCallExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,10 +21,15 @@ public class SettlementApplicationService {
 
     private final SettlementRepository repository;
     private final InvoiceClient invoiceClient;
+    private final RemoteCallExecutor remoteCallExecutor;
 
-    public SettlementApplicationService(SettlementRepository repository, InvoiceClient invoiceClient) {
+    public SettlementApplicationService(
+            SettlementRepository repository,
+            InvoiceClient invoiceClient,
+            RemoteCallExecutor remoteCallExecutor) {
         this.repository = repository;
         this.invoiceClient = invoiceClient;
+        this.remoteCallExecutor = remoteCallExecutor;
     }
 
     @Transactional(readOnly = true)
@@ -83,19 +89,15 @@ public class SettlementApplicationService {
     }
 
     private void validateInvoiceEligibility(Long invoiceId) {
-        final InvoiceEligibilityResponse eligibility;
-        try {
-            eligibility = invoiceClient.getPaymentEligibility(invoiceId);
-        } catch (feign.FeignException.NotFound exception) {
-            throw new InvoiceNotFoundException(invoiceId);
-        } catch (feign.FeignException exception) {
-            throw new InvoiceServiceUnavailableException(exception);
-        }
+        InvoiceEligibilityResponse eligibility = remoteCallExecutor.execute(
+                "procurementService",
+                () -> invoiceClient.getPaymentEligibility(invoiceId),
+                failure -> eligibilityFallback(invoiceId, failure));
         if (eligibility == null
                 || !invoiceId.equals(eligibility.invoiceId())
                 || (!eligibility.eligible() && eligibility.reasonCode() == null)) {
-            throw new InvoiceServiceUnavailableException(
-                    new IllegalStateException("Procurement service returned an invalid eligibility response"));
+            eligibilityFallback(
+                    invoiceId, new IllegalStateException("Procurement returned an invalid eligibility response"));
         }
         if (!eligibility.eligible()) {
             throw new InvoiceNotEligibleException(eligibility.reasonCode());
@@ -103,16 +105,55 @@ public class SettlementApplicationService {
     }
 
     private InvoiceTotalResponse getInvoiceTotal(LocalDate startDate, LocalDate endDate) {
-        try {
-            InvoiceTotalResponse total = invoiceClient.getInvoiceTotal(startDate, endDate);
-            if (total == null) {
-                throw new InvoiceServiceUnavailableException(
-                        new IllegalStateException("Procurement service returned an empty invoice total"));
-            }
-            return total;
-        } catch (feign.FeignException exception) {
-            throw new InvoiceServiceUnavailableException(exception);
+        InvoiceTotalResponse total = remoteCallExecutor.execute(
+                "procurementService",
+                () -> invoiceClient.getInvoiceTotal(startDate.toString(), endDate.toString()),
+                failure -> invoiceTotalFallback(startDate, endDate, failure));
+        if (total == null) {
+            return invoiceTotalFallback(
+                    startDate,
+                    endDate,
+                    new IllegalStateException("Procurement returned an empty invoice total"));
         }
+        return total;
+    }
+
+    /**
+     * Fail-closed fallback for the protected invoice eligibility lookup. A 404 is
+     * a missing invoice, another 4xx is a downstream business rejection, and any
+     * other terminal failure is Procurement unavailability. No eligible default
+     * is substituted.
+     */
+    private InvoiceEligibilityResponse eligibilityFallback(Long invoiceId, Throwable failure) {
+        if (failure instanceof feign.FeignException.NotFound) {
+            throw new InvoiceNotFoundException(invoiceId);
+        }
+        if (isBusinessRejection(failure)) {
+            throw new InvoiceReferenceRejectedException(invoiceId, failure);
+        }
+        throw new InvoiceServiceUnavailableException(failure);
+    }
+
+    /**
+     * Fail-closed fallback for the protected invoice-total lookup used by the
+     * legacy recovery-rate report. It never substitutes a fabricated zero.
+     */
+    private InvoiceTotalResponse invoiceTotalFallback(
+            LocalDate startDate, LocalDate endDate, Throwable failure) {
+        if (failure instanceof feign.FeignException.NotFound) {
+            throw new InvoiceNotFoundException("Procurement invoice report was not found");
+        }
+        if (isBusinessRejection(failure)) {
+            throw new InvoiceReferenceRejectedException(
+                    "Procurement service rejected the invoice report request", failure);
+        }
+        throw new InvoiceServiceUnavailableException(failure);
+    }
+
+    private boolean isBusinessRejection(Throwable failure) {
+        return failure instanceof feign.FeignException feign
+                && feign.status() >= 400
+                && feign.status() < 500;
     }
 
     private void apply(Settlement settlement, SettlementRequest request) {

@@ -28,7 +28,8 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+      base-path: /actuator
   endpoint:
     health:
       probes:
@@ -37,3 +38,32 @@ management:
       group:
         readiness:
           include: readinessState,db
+  # Dedicated loopback-only management connector keeps actuator off the public
+  # service port. Prometheus scrapes from the same host.
+  server:
+    port: ${USER_MANAGEMENT_PORT:9085}
+    address: 127.0.0.1
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s
+  tracing:
+    enabled: true
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+    propagation:
+      produce: W3C,B3
+      consume: W3C,B3,B3_MULTI
+    export:
+      enabled: true
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+# Trace/span IDs in logs for correlation with Zipkin.
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"

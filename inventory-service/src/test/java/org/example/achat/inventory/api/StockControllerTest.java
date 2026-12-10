@@ -2,6 +2,7 @@ package org.example.achat.inventory.api;
 
 import org.example.achat.inventory.api.dto.StockRequest;
 import org.example.achat.inventory.application.ProductNotFoundException;
+import org.example.achat.inventory.application.ProductReferenceRejectedException;
 import org.example.achat.inventory.application.ProductServiceUnavailableException;
 import org.example.achat.inventory.application.StockService;
 import org.example.achat.inventory.domain.Stock;
@@ -112,6 +113,8 @@ class StockControllerTest {
                 .thenThrow(new ProductNotFoundException(404L));
         when(stockService.assignProduct(11L, 3L))
                 .thenThrow(new ProductServiceUnavailableException(new RuntimeException()));
+        when(stockService.assignProduct(12L, 3L))
+                .thenThrow(new ProductReferenceRejectedException(12L, new RuntimeException()));
 
         mockMvc.perform(put("/produits/404/stock/3"))
                 .andExpect(status().isNotFound())
@@ -119,6 +122,11 @@ class StockControllerTest {
 
         mockMvc.perform(put("/produits/11/stock/3"))
                 .andExpect(status().isServiceUnavailable());
+
+        mockMvc.perform(put("/produits/12/stock/3"))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.detail")
+                        .value("Product Service rejected the reference for product id: 12"));
     }
 
     private static Stock stock(Long id, String label, int quantity, int minimum) {

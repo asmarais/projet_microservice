@@ -1,4 +1,6 @@
 package org.example.achat.product.api;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import org.example.achat.product.api.dto.ProductCategoryRequest;
@@ -19,6 +21,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/categories-produits")
+@Tag(name = "Product categories", description = "Product category CRUD operations")
 public class ProductCategoryController {
 
     private final ProductCategoryApplicationService categoryService;
@@ -27,22 +30,26 @@ public class ProductCategoryController {
         this.categoryService = categoryService;
     }
 
+    @Operation(summary = "List all product categories")
     @GetMapping
     public List<ProductCategoryResponse> getCategories() {
         return categoryService.findAll();
     }
 
+    @Operation(summary = "Get a product category by identifier")
     @GetMapping("/{categoryId}")
     public ProductCategoryResponse getCategory(@PathVariable Long categoryId) {
         return categoryService.findById(categoryId);
     }
 
+    @Operation(summary = "Create a product category")
     @PostMapping
     public ResponseEntity<ProductCategoryResponse> createCategory(
             @Valid @RequestBody ProductCategoryRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(categoryService.create(request));
     }
 
+    @Operation(summary = "Update a product category")
     @PutMapping("/{categoryId}")
     public ProductCategoryResponse updateCategory(
             @PathVariable Long categoryId,
@@ -50,6 +57,7 @@ public class ProductCategoryController {
         return categoryService.update(categoryId, request);
     }
 
+    @Operation(summary = "Delete a product category")
     @DeleteMapping("/{categoryId}")
     public ResponseEntity<Void> deleteCategory(@PathVariable Long categoryId) {
         categoryService.delete(categoryId);

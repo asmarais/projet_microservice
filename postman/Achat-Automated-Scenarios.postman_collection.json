@@ -1,0 +1,370 @@
+{
+  "info": {
+    "_postman_id": "achat-automated-scenarios-0001",
+    "name": "Achat Microservices — Automated Scenarios",
+    "description": "End-to-end happy path, CQRS lifecycle, bad-request/no-retry, and observability checks. Use with postman/Achat-Automated-Scenarios.postman_environment.json or -e in newman.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "gatewayUrl", "value": "http://localhost:8080" },
+    { "key": "eurekaUrl", "value": "http://localhost:8761" },
+    { "key": "prometheusUrl", "value": "http://localhost:9090" },
+    { "key": "zipkinUrl", "value": "http://localhost:9411" },
+    { "key": "grafanaUrl", "value": "http://localhost:3000" },
+    { "key": "supplierId", "value": "" },
+    { "key": "categoryId", "value": "" },
+    { "key": "productId", "value": "" },
+    { "key": "stockId", "value": "" },
+    { "key": "operatorId", "value": "" },
+    { "key": "invoiceId", "value": "" },
+    { "key": "suffix", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "00 - Health and discovery",
+      "item": [
+        {
+          "name": "Eureka apps",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Eureka returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('response contains applications', () => pm.expect(pm.response.text()).to.include('applications'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "Accept", "value": "application/json" } ],
+            "url": "{{eurekaUrl}}/eureka/apps"
+          }
+        },
+        {
+          "name": "Prometheus targets",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Prometheus returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('has active targets', () => pm.expect(pm.response.json().data.activeTargets.length).to.be.above(0));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{prometheusUrl}}/api/v1/targets" }
+        },
+        {
+          "name": "Zipkin services",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Zipkin returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('service list is returned', () => pm.expect(Array.isArray(pm.response.json())).to.be.true);"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{zipkinUrl}}/api/v2/services" }
+        },
+        {
+          "name": "Gateway Swagger docs",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Gateway docs return 200', () => pm.response.to.have.status(200));",
+                  "pm.test('openapi field present', () => pm.expect(pm.response.json()).to.have.property('openapi'));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{gatewayUrl}}/v3/api-docs" }
+        }
+      ]
+    },
+    {
+      "name": "01 - Happy path",
+      "item": [
+        {
+          "name": "Create supplier",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('suffix', String(Math.floor(Math.random()*9000)+1000));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('supplier created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idFournisseur) pm.collectionVariables.set('supplierId', b.idFournisseur);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"code\":\"F{{suffix}}\",\"libelle\":\"DemoSupplier{{suffix}}\",\"categorieFournisseur\":\"ORDINAIRE\"}"
+            },
+            "url": "{{gatewayUrl}}/api/fournisseurs"
+          }
+        },
+        {
+          "name": "Create category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('category created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idCategorieProduit) pm.collectionVariables.set('categoryId', b.idCategorieProduit);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\"codeCategorie\":\"DC{{suffix}}\",\"libelleCategorie\":\"DemoCat{{suffix}}\"}" },
+            "url": "{{gatewayUrl}}/api/categories-produits"
+          }
+        },
+        {
+          "name": "Create product",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('product created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idProduit) pm.collectionVariables.set('productId', b.idProduit);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\"codeProduit\":\"P{{suffix}}\",\"libelleProduit\":\"DemoProduct{{suffix}}\",\"prix\":100}" },
+            "url": "{{gatewayUrl}}/api/produits"
+          }
+        },
+        {
+          "name": "Create stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('stock created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idStock) pm.collectionVariables.set('stockId', b.idStock);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\"libelleStock\":\"Stock{{suffix}}\",\"qte\":50,\"qteMin\":5}" },
+            "url": "{{gatewayUrl}}/api/stocks"
+          }
+        },
+        {
+          "name": "Create operator",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('operator created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idOperateur) pm.collectionVariables.set('operatorId', b.idOperateur);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\"nom\":\"Demo\",\"prenom\":\"Operator{{suffix}}\",\"password\":\"demo-pass\"}" },
+            "url": "{{gatewayUrl}}/api/operateurs"
+          }
+        },
+        {
+          "name": "Create invoice (CQRS command)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('invoice created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));",
+                  "const b = pm.response.json(); if (b.idFacture) pm.collectionVariables.set('invoiceId', b.idFacture);",
+                  "pm.test('invoice id returned', () => pm.expect(pm.collectionVariables.get('invoiceId')).to.not.be.empty);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"montantRemise\":0,\"montantFacture\":0,\"archivee\":false,\"dateCreationFacture\":\"2026-01-01\",\"fournisseurId\":{{supplierId}},\"detailsFacture\":[{\"qteCommandee\":2,\"pourcentageRemise\":10,\"produit\":{\"idProduit\":{{productId}}}}]}"
+            },
+            "url": "{{gatewayUrl}}/api/facture/add-facture"
+          }
+        },
+        {
+          "name": "Query invoice (read model)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('invoice query returns 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('id matches', () => pm.expect(String(b.idFacture)).to.eql(String(pm.collectionVariables.get('invoiceId'))));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{gatewayUrl}}/api/facture/retrieve-facture/{{invoiceId}}" }
+        },
+        {
+          "name": "Assign operator (CQRS command)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [ "pm.test('operator assigned', () => pm.expect(pm.response.code).to.be.oneOf([200,201,204]));" ]
+              }
+            }
+          ],
+          "request": { "method": "PUT", "header": [], "url": "{{gatewayUrl}}/api/facture/assignOperateurToFacture/{{operatorId}}/{{invoiceId}}" }
+        },
+        {
+          "name": "Create settlement",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [ "pm.test('settlement created', () => pm.expect(pm.response.code).to.be.oneOf([200,201]));" ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": { "mode": "raw", "raw": "{\"montantPaye\":50,\"montantRestant\":0,\"payee\":true,\"dateReglement\":\"2026-01-01\",\"factureId\":{{invoiceId}}}" },
+            "url": "{{gatewayUrl}}/api/reglements"
+          }
+        },
+        {
+          "name": "Cancel invoice (CQRS command)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [ "pm.test('invoice cancelled', () => pm.expect(pm.response.code).to.be.oneOf([200,204]));" ]
+              }
+            }
+          ],
+          "request": { "method": "PUT", "header": [], "url": "{{gatewayUrl}}/api/facture/cancel-facture/{{invoiceId}}" }
+        },
+        {
+          "name": "Verify invoice archived",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('query after cancel returns 200', () => pm.response.to.have.status(200));",
+                  "pm.test('invoice is archived', () => pm.expect(pm.response.json().archivee).to.eql(true));"
+                ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{gatewayUrl}}/api/facture/retrieve-facture/{{invoiceId}}" }
+        }
+      ]
+    },
+    {
+      "name": "02 - Resilience and negative cases",
+      "item": [
+        {
+          "name": "Bad request: nonexistent product (no retry storm)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('business rejection is 4xx', () => pm.expect(pm.response.code).to.be.oneOf([400,404,422]));",
+                  "pm.test('not a 5xx retry failure', () => pm.expect(pm.response.code).to.be.below(500));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [ { "key": "Content-Type", "value": "application/json" } ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"montantRemise\":0,\"montantFacture\":0,\"archivee\":false,\"dateCreationFacture\":\"2026-01-01\",\"fournisseurId\":null,\"detailsFacture\":[{\"qteCommandee\":1,\"pourcentageRemise\":0,\"produit\":{\"idProduit\":999999}}]}"
+            },
+            "url": "{{gatewayUrl}}/api/facture/add-facture"
+          }
+        },
+        {
+          "name": "Recovery rate endpoint",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [ "pm.test('recovery rate returns 200', () => pm.response.to.have.status(200));" ]
+              }
+            }
+          ],
+          "request": { "method": "GET", "header": [], "url": "{{gatewayUrl}}/api/facture/pourcentageRecouvrement/2026-01-01/2026-12-31" }
+        },
+        {
+          "name": "Product service direct health",
+          "event": [
+            { "listen": "test", "script": { "type": "text/javascript", "exec": [ "pm.test('product actuator health 200', () => pm.response.to.have.status(200));" ] } }
+          ],
+          "request": { "method": "GET", "header": [], "url": "http://localhost:9082/actuator/health" }
+        }
+      ]
+    }
+  ]
+}

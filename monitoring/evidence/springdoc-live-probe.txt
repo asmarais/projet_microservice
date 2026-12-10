@@ -1,0 +1,4 @@
+﻿Springdoc live probe - 2026-11-18T17:27:41.0946341+01:00
+GET /v3/api-docs -> 200, openapi=3.1.0, title=Procurement Service API, paths=8
+sample paths: /facture/cancel-facture/{facture-id}, /facture/assignOperateurToFacture/{idOperateur}/{idFacture}, /facture/add-facture, /internal/v1/invoices/{invoiceId}/payment-eligibility, /internal/v1/invoices/total, /facture/retrieve-facture/{facture-id}, /facture/retrieve-all-factures, /facture/getFactureByFournisseur/{fournisseur-id}
+GET /swagger-ui.html -> 200, finalUrl=http://localhost:18086/swagger-ui/index.html

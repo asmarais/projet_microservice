@@ -1,0 +1,694 @@
+name: achat-platform
+
+# One-command deployment of the whole platform.
+#
+#   cp .env.example .env   (set MYSQL_ROOT_PASSWORD / GRAFANA_ADMIN_PASSWORD)
+#   docker compose up -d --build
+#
+# Notes:
+#  - Each Java image is built from its own module directory. Infrastructure
+#    modules also receive the aggregator POM through the "infra-parent" named
+#    context (Compose >= 2.17 / BuildKit).
+#  - Config Server runs with the native profile and reads the bind-mounted
+#    config-repo working tree, so local (including uncommitted) YAML is served.
+#  - Actuator is bound to 0.0.0.0 in every app; the repository defaults bind it
+#    to 127.0.0.1, which would make container health checks unreachable.
+#  - Six independent MySQL containers are used; host ports 3306-3311 avoid
+#    collisions while container DNS keeps service URLs stable.
+
+services:
+  # ---------------------------------------------------------------------------
+  # Databases
+  # ---------------------------------------------------------------------------
+  mysql-product:
+    container_name: achat-mysql-product
+    image: mysql:8.4
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: product_db
+    volumes:
+      - mysql-product-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mysql-inventory:
+    container_name: achat-mysql-inventory
+    image: mysql:8.4
+    ports:
+      - "3307:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: inventory_db
+    volumes:
+      - mysql-inventory-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mysql-supplier:
+    container_name: achat-mysql-supplier
+    image: mysql:8.4
+    ports:
+      - "3308:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: supplier_db
+    volumes:
+      - mysql-supplier-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mysql-user:
+    container_name: achat-mysql-user
+    image: mysql:8.4
+    ports:
+      - "3309:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: user_db
+    volumes:
+      - mysql-user-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mysql-procurement:
+    container_name: achat-mysql-procurement
+    image: mysql:8.4
+    ports:
+      - "3310:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: procurement_db
+    volumes:
+      - mysql-procurement-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  mysql-payment:
+    container_name: achat-mysql-payment
+    image: mysql:8.4
+    ports:
+      - "3311:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: payment_db
+    volumes:
+      - mysql-payment-data:/var/lib/mysql
+    networks:
+      - achat-net
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h localhost -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Supporting infrastructure
+  # ---------------------------------------------------------------------------
+  axonserver:
+    container_name: achat-axonserver
+    image: axoniq/axonserver:2025.2.0
+    environment:
+      AXONIQ_AXONSERVER_NAME: axonserver
+      AXONIQ_AXONSERVER_HOSTNAME: axonserver
+      JAVA_TOOL_OPTIONS: -Xmx512m
+    ports:
+      - "8124:8124"
+      - "8024:8024"
+    volumes:
+      - axonserver-data:/axonserver/data
+      - axonserver-events:/axonserver/events
+      - axonserver-log:/axonserver/log
+    networks:
+      - achat-net
+    healthcheck:
+      # Actuator is preferred; the gRPC TCP probe is a fallback for images
+      # without wget/curl. Docker images without a shell cannot run this test.
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:8024/actuator/health || curl -fsS http://localhost:8024/actuator/health || bash -c 'echo > /dev/tcp/127.0.0.1/8124'"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 90s
+    depends_on: []
+    restart: unless-stopped
+
+  zipkin:
+    container_name: achat-zipkin
+    image: openzipkin/zipkin:3.5.1
+    environment:
+      STORAGE_TYPE: mem
+    ports:
+      - "9411:9411"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9411/health || wget -q -O- http://localhost:9411/health || bash -c 'echo > /dev/tcp/127.0.0.1/9411'"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    depends_on: []
+    restart: unless-stopped
+
+  prometheus:
+    container_name: achat-prometheus
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:9090/-/healthy || curl -fsS http://localhost:9090/-/healthy || nc -z localhost 9090"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    depends_on: []
+    restart: unless-stopped
+
+  grafana:
+    container_name: achat-grafana
+    image: grafana/grafana:13.3.1
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:?Set GRAFANA_ADMIN_USER in .env}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in .env}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/system-overview.json
+      PROMETHEUS_URL: http://prometheus:9090
+      GRAFANA_DASHBOARDS_PATH: /var/lib/grafana/dashboards
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3000/api/health || curl -fsS http://localhost:3000/api/health || nc -z localhost 3000"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Spring infrastructure (native Config Server profile, see header)
+  # ---------------------------------------------------------------------------
+  config-server:
+    container_name: achat-config-server
+    build:
+      context: ./infrastructure/config-server
+      dockerfile: Dockerfile
+      additional_contexts:
+        infra-parent: ./infrastructure
+    image: achat-platform/config-server:local
+    environment:
+      SPRING_PROFILES_ACTIVE: native
+      SPRING_CLOUD_CONFIG_SERVER_NATIVE_SEARCH_LOCATIONS: file:/config-repo
+      SPRING_CLOUD_CONFIG_SERVER_GIT_CLONE_ON_START: "false"
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+    ports:
+      - "8888:8888"
+      - "9088:9088"
+    volumes:
+      - ./config-repo:/config-repo:ro
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9088/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    depends_on:
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  eureka:
+    container_name: achat-eureka
+    build:
+      context: ./infrastructure/discovery-server
+      dockerfile: Dockerfile
+      additional_contexts:
+        infra-parent: ./infrastructure
+    image: achat-platform/discovery-server:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+    ports:
+      - "8761:8761"
+      - "9081:9081"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9081/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 60s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Business services
+  # ---------------------------------------------------------------------------
+  product-service:
+    container_name: achat-product-service
+    build:
+      context: ./product-service
+      dockerfile: Dockerfile
+    image: achat-platform/product-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      PRODUCT_DB_URL: "jdbc:mysql://mysql-product:3306/product_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "8082:8082"
+      - "9082:9082"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-product:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  product-service-2:
+    container_name: achat-product-service-2
+    build:
+      context: ./product-service
+      dockerfile: Dockerfile
+    image: achat-platform/product-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      SERVER_PORT: "8082"
+      MANAGEMENT_SERVER_PORT: "9082"
+      EUREKA_INSTANCE_INSTANCE_ID: product-service-2:8082
+      PRODUCT_DB_URL: "jdbc:mysql://mysql-product:3306/product_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    # Same internal ports as instance 1; no host mapping to avoid a conflict.
+    ports: []
+    expose:
+      - "8082"
+      - "9082"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9082/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-product:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  inventory-service:
+    container_name: achat-inventory-service
+    build:
+      context: ./inventory-service
+      dockerfile: Dockerfile
+    image: achat-platform/inventory-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      INVENTORY_DB_URL: "jdbc:mysql://mysql-inventory:3306/inventory_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      INVENTORY_DB_USERNAME: root
+      INVENTORY_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "8083:8083"
+      - "9083:9083"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9083/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-inventory:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  supplier-service:
+    container_name: achat-supplier-service
+    build:
+      context: ./supplier-service
+      dockerfile: Dockerfile
+    image: achat-platform/supplier-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      SUPPLIER_DB_URL: "jdbc:mysql://mysql-supplier:3306/supplier_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      SUPPLIER_DB_USERNAME: root
+      SUPPLIER_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "8084:8084"
+      - "9084:9084"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9084/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-supplier:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  user-service:
+    container_name: achat-user-service
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    image: achat-platform/user-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      USER_DB_URL: "jdbc:mysql://mysql-user:3306/user_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      USER_DB_USERNAME: root
+      USER_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "8085:8085"
+      - "9085:9085"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9085/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-user:
+        condition: service_healthy
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  procurement-service:
+    container_name: achat-procurement-service
+    build:
+      context: ./procurement-service
+      dockerfile: Dockerfile
+    image: achat-platform/procurement-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      PROCUREMENT_DB_URL: "jdbc:mysql://mysql-procurement:3306/procurement_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      PROCUREMENT_DB_USERNAME: root
+      PROCUREMENT_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      AXON_SERVER_ENABLED: "true"
+      AXON_SERVER_HOST: axonserver
+    ports:
+      - "8086:8086"
+      - "9086:9086"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9086/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-procurement:
+        condition: service_healthy
+      axonserver:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+      supplier-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  payment-service:
+    container_name: achat-payment-service
+    build:
+      context: ./payment-service
+      dockerfile: Dockerfile
+    image: achat-platform/payment-service:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      PAYMENT_DB_URL: "jdbc:mysql://mysql-payment:3306/payment_db?createDatabaseIfNotExist=true&serverTimezone=UTC"
+      PAYMENT_DB_USERNAME: root
+      PAYMENT_DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+    ports:
+      - "8087:8087"
+      - "9087:9087"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9087/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      mysql-payment:
+        condition: service_healthy
+      procurement-service:
+        condition: service_started
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  api-gateway:
+    container_name: achat-api-gateway
+    build:
+      context: ./infrastructure/api-gateway
+      dockerfile: Dockerfile
+      additional_contexts:
+        infra-parent: ./infrastructure
+    image: achat-platform/api-gateway:local
+    environment:
+      CONFIG_SERVER_URL: http://config-server:8888
+      SPRING_CONFIG_IMPORT: configserver:http://config-server:8888
+      EUREKA_CLIENT_SERVICE_URL_DEFAULT_ZONE: http://eureka:8761/eureka/
+      ZIPKIN_ENDPOINT: http://zipkin:9411/api/v2/spans
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      # Only used by the legacy /api/** fallback route; optional.
+      MONOLITH_BASE_URL: http://host.docker.internal:8089
+    ports:
+      - "8080:8080"
+      - "9080:9080"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9080/actuator/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 90s
+    depends_on:
+      config-server:
+        condition: service_healthy
+      eureka:
+        condition: service_healthy
+      product-service:
+        condition: service_started
+      inventory-service:
+        condition: service_started
+      supplier-service:
+        condition: service_started
+      user-service:
+        condition: service_started
+      procurement-service:
+        condition: service_started
+      payment-service:
+        condition: service_started
+      zipkin:
+        condition: service_started
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # Angular development server (proxy rewritten to the gateway service name)
+  # ---------------------------------------------------------------------------
+  frontend:
+    container_name: achat-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: achat-platform/frontend:local
+    ports:
+      - "4200:4200"
+    networks:
+      - achat-net
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4200').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 90s
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  mysql-product-data:
+  mysql-inventory-data:
+  mysql-supplier-data:
+  mysql-user-data:
+  mysql-procurement-data:
+  mysql-payment-data:
+  axonserver-data:
+  axonserver-events:
+  axonserver-log:
+  prometheus-data:
+  grafana-data:
+
+networks:
+  achat-net:
+    driver: bridge

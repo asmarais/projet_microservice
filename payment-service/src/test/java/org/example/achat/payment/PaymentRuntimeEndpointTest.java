@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.example.achat.payment.api.dto.InvoiceEligibilityResponse;
 import org.example.achat.payment.api.dto.InvoiceTotalResponse;
 import org.example.achat.payment.infrastructure.client.InvoiceClient;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
@@ -18,6 +20,8 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -29,7 +33,21 @@ import static org.mockito.Mockito.when;
         "spring.datasource.password=",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "spring.flyway.enabled=false"
+        "spring.flyway.enabled=false",
+        "resilience4j.retry.instances.procurementService.max-attempts=3",
+        "resilience4j.retry.instances.procurementService.wait-duration=500ms",
+        "resilience4j.retry.instances.procurementService.retry-exceptions[0]=feign.FeignException$FeignServerException",
+        "resilience4j.retry.instances.procurementService.retry-exceptions[1]=feign.RetryableException",
+        "resilience4j.retry.instances.procurementService.ignore-exceptions[0]=feign.FeignException$FeignClientException",
+        "resilience4j.ratelimiter.instances.procurementService.limit-for-period=5",
+        "resilience4j.ratelimiter.instances.procurementService.limit-refresh-period=1s",
+        "resilience4j.ratelimiter.instances.procurementService.timeout-duration=100ms",
+        "resilience4j.circuitbreaker.instances.procurementService.sliding-window-type=COUNT_BASED",
+        "resilience4j.circuitbreaker.instances.procurementService.sliding-window-size=10",
+        "resilience4j.circuitbreaker.instances.procurementService.minimum-number-of-calls=5",
+        "resilience4j.circuitbreaker.instances.procurementService.failure-rate-threshold=50",
+        "resilience4j.circuitbreaker.instances.procurementService.wait-duration-in-open-state=5s",
+        "resilience4j.circuitbreaker.instances.procurementService.permitted-number-of-calls-in-half-open-state=2"
 })
 class PaymentRuntimeEndpointTest {
 
@@ -42,15 +60,19 @@ class PaymentRuntimeEndpointTest {
     @Autowired
     private ObjectMapper objectMapper;
 
+    @Autowired
+    private CircuitBreakerRegistry circuitBreakerRegistry;
+
+    @Autowired
+    private RateLimiterRegistry rateLimiterRegistry;
+
     private final HttpClient http = HttpClient.newHttpClient();
 
     @Test
     void settlementEndpointsRespondOverEmbeddedServer() throws Exception {
         when(invoiceClient.getPaymentEligibility(9L))
                 .thenReturn(new InvoiceEligibilityResponse(9L, true, null));
-        when(invoiceClient.getInvoiceTotal(
-                java.time.LocalDate.parse("2026-06-01"),
-                java.time.LocalDate.parse("2026-06-30")))
+        when(invoiceClient.getInvoiceTotal("2026-06-01", "2026-06-30"))
                 .thenReturn(new InvoiceTotalResponse(25.0f));
 
         HttpResponse<String> created = request("POST", "/reglements",
@@ -104,6 +126,7 @@ class PaymentRuntimeEndpointTest {
                 "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
                         + "\"dateReglement\":\"2026-06-05\",\"factureId\":12}");
         assertThat(missing.statusCode()).isEqualTo(404);
+        verify(invoiceClient, times(1)).getPaymentEligibility(12L);
 
         when(invoiceClient.getPaymentEligibility(11L)).thenThrow(feign.FeignException.errorStatus(
                 "InvoiceClient#getPaymentEligibility",
@@ -122,6 +145,37 @@ class PaymentRuntimeEndpointTest {
                 "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
                         + "\"dateReglement\":\"2026-06-05\",\"factureId\":11}");
         assertThat(unavailable.statusCode()).isEqualTo(503);
+        verify(invoiceClient, times(3)).getPaymentEligibility(11L);
+    }
+
+    @Test
+    void mapsOpenCircuitToUnavailableWithoutCallingProcurement() throws Exception {
+        var circuitBreaker = circuitBreakerRegistry.circuitBreaker("procurementService");
+        circuitBreaker.transitionToOpenState();
+        try {
+            HttpResponse<String> response = request("POST", "/reglements",
+                    "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
+                            + "\"dateReglement\":\"2026-06-05\",\"factureId\":13}");
+            assertThat(response.statusCode()).isEqualTo(503);
+            verify(invoiceClient, times(0)).getPaymentEligibility(13L);
+        } finally {
+            circuitBreaker.transitionToClosedState();
+        }
+    }
+
+    @Test
+    void mapsRateLimitRejectionToUnavailableWithoutCallingProcurement() throws Exception {
+        var rateLimiter = rateLimiterRegistry.rateLimiter("procurementService");
+        for (int i = 0; i < 5; i++) {
+            assertThat(rateLimiter.acquirePermission()).isTrue();
+        }
+
+        HttpResponse<String> response = request("POST", "/reglements",
+                "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
+                        + "\"dateReglement\":\"2026-06-05\",\"factureId\":14}");
+        assertThat(response.statusCode()).isEqualTo(503);
+        verify(invoiceClient, times(0)).getPaymentEligibility(14L);
+        Thread.sleep(1100);
     }
 
     private HttpResponse<String> request(String method, String path, String body) throws Exception {

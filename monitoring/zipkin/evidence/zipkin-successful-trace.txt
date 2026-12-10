@@ -1,0 +1,9 @@
+﻿=== TRACE 6afd60a9a4ddc9307c752b5f7d2d8ac6  (7 spans) ===
+  [http post               ] svc=api-gateway          kind=SERVER parent=False dur=466,85ms status=200 
+  [http post               ] svc=api-gateway          kind=CLIENT parent=True  dur=459,05ms status= 
+  [http post /facture/add-facture] svc=procurement-service  kind=SERVER parent=True  dur=446,9ms status=200 
+  [http get                ] svc=procurement-service  kind=CLIENT parent=True  dur=127,56ms status= org.example.achat.procurement.infrastructure.client.SupplierClient
+  [http get /internal/v1/suppliers/{supplierid}] svc=supplier-service     kind=SERVER parent=True  dur=9,87ms status=200 
+  [http get                ] svc=procurement-service  kind=CLIENT parent=True  dur=56,1ms status= org.example.achat.procurement.infrastructure.client.ProductClient
+  [http get /produits/{productid}] svc=product-service      kind=SERVER parent=True  dur=30,76ms status=200 
+

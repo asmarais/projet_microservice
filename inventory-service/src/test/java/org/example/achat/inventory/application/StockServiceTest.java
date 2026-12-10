@@ -10,6 +10,7 @@ import org.example.achat.inventory.infrastructure.persistence.StockProductAssign
 import org.example.achat.inventory.infrastructure.persistence.StockRepository;
 import org.example.achat.inventory.infrastructure.product.ProductClient;
 import org.example.achat.inventory.infrastructure.product.dto.ProductResponse;
+import org.example.achat.inventory.infrastructure.resilience.RemoteCallExecutor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,10 +22,15 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,11 +47,24 @@ class StockServiceTest {
     @Mock
     private ProductClient productClient;
 
+    @Mock
+    private RemoteCallExecutor remoteCallExecutor;
+
     private StockService stockService;
 
     @BeforeEach
     void setUp() {
-        stockService = new StockService(stockRepository, assignmentRepository, productClient);
+        lenient().doAnswer(invocation -> {
+            Supplier<ProductResponse> supplier = invocation.getArgument(1);
+            Function<Throwable, ProductResponse> fallback = invocation.getArgument(2);
+            try {
+                return supplier.get();
+            } catch (RuntimeException failure) {
+                return fallback.apply(failure);
+            }
+        }).when(remoteCallExecutor).execute(eq("productService"), any(), any());
+        stockService = new StockService(
+                stockRepository, assignmentRepository, productClient, remoteCallExecutor);
     }
 
     @Test
@@ -103,6 +122,20 @@ class StockServiceTest {
         assertThatThrownBy(() -> stockService.assignProduct(11L, 7L))
                 .isInstanceOf(ProductServiceUnavailableException.class);
 
+        verify(assignmentRepository, never()).save(any(StockProductAssignment.class));
+    }
+
+    @Test
+    void reportsBusinessRejectionWithoutSavingAssignment() {
+        when(productClient.getProduct(11L)).thenThrow(
+                FeignException.errorStatus("getProduct", response(400)));
+
+        assertThatThrownBy(() -> stockService.assignProduct(11L, 7L))
+                .isInstanceOf(ProductReferenceRejectedException.class)
+                .hasMessageContaining("rejected the reference for product id: 11")
+                .hasCauseInstanceOf(FeignException.class);
+
+        verify(stockRepository, never()).findById(7L);
         verify(assignmentRepository, never()).save(any(StockProductAssignment.class));
     }
 

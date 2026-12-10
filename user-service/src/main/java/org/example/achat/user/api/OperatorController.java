@@ -1,4 +1,6 @@
 package org.example.achat.user.api;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import org.example.achat.user.api.dto.OperatorRequest;
@@ -12,6 +14,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/operateurs")
+@Tag(name = "Operators", description = "Operator profile CRUD operations")
 public class OperatorController {
 
     private final OperatorApplicationService service;
@@ -20,21 +23,25 @@ public class OperatorController {
         this.service = service;
     }
 
+    @Operation(summary = "List all operators")
     @GetMapping
     public List<OperatorResponse> findAll() {
         return service.findAll();
     }
 
+    @Operation(summary = "Get an operator by identifier")
     @GetMapping("/{operateurId}")
     public OperatorResponse findById(@PathVariable Long operateurId) {
         return service.findById(operateurId);
     }
 
+    @Operation(summary = "Create an operator")
     @PostMapping
     public ResponseEntity<OperatorResponse> create(@Valid @RequestBody OperatorRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
+    @Operation(summary = "Update an operator")
     @PutMapping("/{operateurId}")
     public OperatorResponse update(
             @PathVariable Long operateurId,
@@ -42,6 +49,7 @@ public class OperatorController {
         return service.update(operateurId, request);
     }
 
+    @Operation(summary = "Delete an operator")
     @DeleteMapping("/{operateurId}")
     public ResponseEntity<Void> delete(@PathVariable Long operateurId) {
         service.delete(operateurId);

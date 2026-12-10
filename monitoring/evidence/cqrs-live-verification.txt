@@ -1,0 +1,12 @@
+﻿CQRS live verification - 2026-11-18T17:20:19.5761056+01:00
+Gateway base: http://localhost:8080 ; direct procurement: http://localhost:8086
+POST /api/facture/add-facture -> 200, idFacture=3, montantFacture=27.0, montantRemise=3.0, lines=1, product=LABEL_1
+GET retrieve-facture/3 -> 200, archivee=False
+GET retrieve-all-factures -> 200, count=3
+assign FAILED: Windows PowerShell n'est pas en mode interactif. La fonctionnalité de lecture et d'invite n'est pas disponible.
+GET payment-eligibility -> eligible=True, reason=
+GET total -> 74.0
+cancel FAILED: Windows PowerShell n'est pas en mode interactif. La fonctionnalité de lecture et d'invite n'est pas disponible.
+GET after cancel -> archivee=True, lastMod=2026-11-18
+GET eligibility after cancel -> eligible=False, reason=INVOICE_ARCHIVED
+CREATED_INVOICE_ID=3

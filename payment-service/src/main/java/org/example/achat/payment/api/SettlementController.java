@@ -1,4 +1,6 @@
 package org.example.achat.payment.api;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import org.example.achat.payment.api.dto.SettlementRequest;
@@ -14,6 +16,7 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/reglements")
+@Tag(name = "Settlements", description = "Settlement CRUD and reporting operations")
 public class SettlementController {
 
     private final SettlementApplicationService service;
@@ -22,21 +25,25 @@ public class SettlementController {
         this.service = service;
     }
 
+    @Operation(summary = "List all settlements")
     @GetMapping
     public List<SettlementResponse> findAll() {
         return service.findAll();
     }
 
+    @Operation(summary = "Get a settlement by identifier")
     @GetMapping("/{reglementId}")
     public SettlementResponse findById(@PathVariable Long reglementId) {
         return service.findById(reglementId);
     }
 
+    @Operation(summary = "Create a settlement")
     @PostMapping
     public ResponseEntity<SettlementResponse> create(@Valid @RequestBody SettlementRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request));
     }
 
+    @Operation(summary = "Update a settlement")
     @PutMapping("/{reglementId}")
     public SettlementResponse update(
             @PathVariable Long reglementId,
@@ -44,17 +51,20 @@ public class SettlementController {
         return service.update(reglementId, request);
     }
 
+    @Operation(summary = "Delete a settlement")
     @DeleteMapping("/{reglementId}")
     public ResponseEntity<Void> delete(@PathVariable Long reglementId) {
         service.delete(reglementId);
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "List settlements of an invoice")
     @GetMapping("/facture/{factureId}")
     public List<SettlementResponse> findByInvoice(@PathVariable Long factureId) {
         return service.findByInvoice(factureId);
     }
 
+    @Operation(summary = "Compute collected revenue for a period")
     @GetMapping("/revenue")
     public float revenue(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,

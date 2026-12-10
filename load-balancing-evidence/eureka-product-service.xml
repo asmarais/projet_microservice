@@ -1,0 +1,71 @@
+<application>
+  <name>PRODUCT-SERVICE</name>
+  <instance>
+    <instanceId>product-service:8082</instanceId>
+    <hostName>192.168.56.1</hostName>
+    <app>PRODUCT-SERVICE</app>
+    <ipAddr>192.168.56.1</ipAddr>
+    <status>UP</status>
+    <overriddenstatus>UNKNOWN</overriddenstatus>
+    <port enabled="true">8082</port>
+    <securePort enabled="false">443</securePort>
+    <countryId>1</countryId>
+    <dataCenterInfo class="com.netflix.appinfo.InstanceInfo$DefaultDataCenterInfo">
+      <name>MyOwn</name>
+    </dataCenterInfo>
+    <leaseInfo>
+      <renewalIntervalInSecs>30</renewalIntervalInSecs>
+      <durationInSecs>90</durationInSecs>
+      <registrationTimestamp>1794942644212</registrationTimestamp>
+      <lastRenewalTimestamp>1794943154540</lastRenewalTimestamp>
+      <evictionTimestamp>0</evictionTimestamp>
+      <serviceUpTimestamp>1794942644212</serviceUpTimestamp>
+    </leaseInfo>
+    <metadata>
+      <management.port>8082</management.port>
+    </metadata>
+    <homePageUrl>http://192.168.56.1:8082/</homePageUrl>
+    <statusPageUrl>http://192.168.56.1:8082/actuator/info</statusPageUrl>
+    <healthCheckUrl>http://192.168.56.1:8082/actuator/health</healthCheckUrl>
+    <vipAddress>product-service</vipAddress>
+    <secureVipAddress>product-service</secureVipAddress>
+    <isCoordinatingDiscoveryServer>false</isCoordinatingDiscoveryServer>
+    <lastUpdatedTimestamp>1794942644212</lastUpdatedTimestamp>
+    <lastDirtyTimestamp>1794942644167</lastDirtyTimestamp>
+    <actionType>ADDED</actionType>
+  </instance>
+  <instance>
+    <instanceId>product-service:8092</instanceId>
+    <hostName>192.168.56.1</hostName>
+    <app>PRODUCT-SERVICE</app>
+    <ipAddr>192.168.56.1</ipAddr>
+    <status>UP</status>
+    <overriddenstatus>UNKNOWN</overriddenstatus>
+    <port enabled="true">8092</port>
+    <securePort enabled="false">443</securePort>
+    <countryId>1</countryId>
+    <dataCenterInfo class="com.netflix.appinfo.InstanceInfo$DefaultDataCenterInfo">
+      <name>MyOwn</name>
+    </dataCenterInfo>
+    <leaseInfo>
+      <renewalIntervalInSecs>30</renewalIntervalInSecs>
+      <durationInSecs>90</durationInSecs>
+      <registrationTimestamp>1794943076376</registrationTimestamp>
+      <lastRenewalTimestamp>1794943076376</lastRenewalTimestamp>
+      <evictionTimestamp>0</evictionTimestamp>
+      <serviceUpTimestamp>1794943076376</serviceUpTimestamp>
+    </leaseInfo>
+    <metadata>
+      <management.port>8092</management.port>
+    </metadata>
+    <homePageUrl>http://192.168.56.1:8092/</homePageUrl>
+    <statusPageUrl>http://192.168.56.1:8092/actuator/info</statusPageUrl>
+    <healthCheckUrl>http://192.168.56.1:8092/actuator/health</healthCheckUrl>
+    <vipAddress>product-service</vipAddress>
+    <secureVipAddress>product-service</secureVipAddress>
+    <isCoordinatingDiscoveryServer>false</isCoordinatingDiscoveryServer>
+    <lastUpdatedTimestamp>1794943076376</lastUpdatedTimestamp>
+    <lastDirtyTimestamp>1794943076313</lastDirtyTimestamp>
+    <actionType>ADDED</actionType>
+  </instance>
+</application>

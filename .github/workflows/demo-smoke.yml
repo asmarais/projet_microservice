@@ -1,0 +1,71 @@
+name: Demo smoke (manual)
+
+on:
+  workflow_dispatch:
+    inputs:
+      gateway_url:
+        description: Gateway base URL reachable from the runner
+        required: true
+        default: http://localhost:8080
+      prometheus_url:
+        description: Prometheus base URL
+        required: true
+        default: http://localhost:9090
+      zipkin_url:
+        description: Zipkin base URL
+        required: true
+        default: http://localhost:9411
+      eureka_url:
+        description: Eureka base URL
+        required: true
+        default: http://localhost:8761
+
+permissions:
+  contents: read
+
+jobs:
+  newman:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Newman
+        run: npm install -g newman newman-reporter-htmlextra
+
+      - name: Write environment
+        shell: bash
+        run: |
+          cat > postman/env.ci.json <<EOF
+          {
+            "id": "ci",
+            "name": "CI",
+            "values": [
+              { "key": "gatewayUrl", "value": "${{ inputs.gateway_url }}", "enabled": true },
+              { "key": "prometheusUrl", "value": "${{ inputs.prometheus_url }}", "enabled": true },
+              { "key": "zipkinUrl", "value": "${{ inputs.zipkin_url }}", "enabled": true },
+              { "key": "eurekaUrl", "value": "${{ inputs.eureka_url }}", "enabled": true }
+            ],
+            "_postman_variable_scope": "environment"
+          }
+          EOF
+
+      - name: Run automated scenarios
+        run: |
+          newman run postman/Achat-Automated-Scenarios.postman_collection.json \
+            -e postman/env.ci.json \
+            --reporters cli,json,htmlextra \
+            --reporter-json-export newman-report.json \
+            --reporter-htmlextra-export newman-report.html
+
+      - name: Upload report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: newman-report
+          path: |
+            newman-report.json
+            newman-report.html
+          if-no-files-found: ignore

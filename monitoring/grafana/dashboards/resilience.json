@@ -1,0 +1,153 @@
+{
+  "uid": "achat-resilience",
+  "title": "Achat Platform - Resilience",
+  "description": "Resilience4j retry, circuit breaker, rate limiter and failed remote-call metrics from Inventory, Procurement and Payment services.",
+  "tags": ["achat", "resilience", "resilience4j"],
+  "timezone": "browser",
+  "schemaVersion": 41,
+  "version": 2,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "datasource": { "type": "prometheus", "uid": "prometheus" },
+  "templating": {
+    "list": [
+      {
+        "name": "job",
+        "label": "Service",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "query": "label_values(resilience4j_retry_calls_total, job)",
+        "refresh": 1,
+        "includeAll": true,
+        "multi": true,
+        "allValue": ".*",
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "options": []
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Retry Activity",
+      "description": "Retry outcomes by kind: successful_without_retry, successful_with_retry, failed_without_retry, failed_with_retry.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job, kind) (rate(resilience4j_retry_calls_total{job=~\"$job\"}[1m]))",
+          "legendFormat": "{{job}} / {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Circuit Breaker State",
+      "description": "1 = active state, 0 = inactive. States: closed, half_open, open, disabled, forced_open, metrics_only.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 0 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "resilience4j_circuitbreaker_state{job=~\"$job\"}",
+          "legendFormat": "{{job}} / {{name}} / {{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "min": 0,
+          "max": 1,
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 5, "showPoints": "always" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Rate Limiter Activity",
+      "description": "Available permits and waiting threads per limiter. Rejected (not permitted) remote calls are shown from the circuit breaker counter.",
+      "gridPos": { "h": 9, "w": 12, "x": 0, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "resilience4j_ratelimiter_available_permissions{job=~\"$job\"}",
+          "legendFormat": "{{job}} / {{name}} available"
+        },
+        {
+          "refId": "B",
+          "expr": "resilience4j_ratelimiter_waiting_threads{job=~\"$job\"}",
+          "legendFormat": "{{job}} / {{name}} waiting"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (job, name) (rate(resilience4j_circuitbreaker_not_permitted_calls_total{job=~\"$job\"}[1m]))",
+          "legendFormat": "{{job}} / {{name}} rejected/s"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never" }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Failed Remote Calls",
+      "description": "Failed calls recorded by Resilience4j circuit breakers and retries.",
+      "gridPos": { "h": 9, "w": 12, "x": 12, "y": 9 },
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (job, name) (rate(resilience4j_circuitbreaker_calls_seconds_count{job=~\"$job\",kind=\"failed\"}[1m]))",
+          "legendFormat": "{{job}} / {{name}} (CB failed)"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (job, name) (rate(resilience4j_retry_calls_total{job=~\"$job\",kind=~\"failed.*\"}[1m]))",
+          "legendFormat": "{{job}} / {{name}} (retry failed)"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ops",
+          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 10, "showPoints": "never" },
+          "thresholds": { "mode": "absolute", "steps": [ { "color": "green", "value": null }, { "color": "red", "value": 1 } ] }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom" },
+        "tooltip": { "mode": "multi" }
+      }
+    }
+  ]
+}

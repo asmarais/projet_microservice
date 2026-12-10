@@ -1,0 +1,92 @@
+# Prometheus scrape configuration for the achat microservice platform.
+#
+# Services expose Actuator/Prometheus on dedicated loopback-only management
+# connectors (127.0.0.1:908x) so monitoring endpoints are not reachable from
+# the public service ports. Prometheus is assumed to run on the same host.
+#
+# Start locally:
+#   prometheus.exe --config.file=monitoring/prometheus/prometheus.yml \
+#                  --storage.tsdb.path=monitoring/prometheus/data
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  # Infrastructure
+  - job_name: eureka-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9081"]
+        labels:
+          environment: local
+
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9080"]
+        labels:
+          environment: local
+
+  - job_name: config-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9088"]
+        labels:
+          environment: local
+
+  # Business microservices
+  - job_name: product-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9082", "127.0.0.1:9092"]
+        labels:
+          environment: local
+
+  - job_name: inventory-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9083"]
+        labels:
+          environment: local
+
+  - job_name: supplier-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9084"]
+        labels:
+          environment: local
+
+  - job_name: user-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9085"]
+        labels:
+          environment: local
+
+  - job_name: procurement-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9086"]
+        labels:
+          environment: local
+
+  - job_name: payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9087"]
+        labels:
+          environment: local

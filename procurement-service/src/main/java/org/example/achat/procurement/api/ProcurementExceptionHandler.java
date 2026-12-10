@@ -2,6 +2,7 @@ package org.example.achat.procurement.api;
 
 import org.example.achat.procurement.application.DependencyUnavailableException;
 import org.example.achat.procurement.application.ExternalReferenceNotFoundException;
+import org.example.achat.procurement.application.ExternalReferenceRejectedException;
 import org.example.achat.procurement.application.InvoiceNotFoundException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -15,6 +16,11 @@ public class ProcurementExceptionHandler {
     @ExceptionHandler({InvoiceNotFoundException.class, ExternalReferenceNotFoundException.class})
     public ProblemDetail handleNotFound(RuntimeException exception) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    }
+
+    @ExceptionHandler(ExternalReferenceRejectedException.class)
+    public ProblemDetail handleExternalReferenceRejected(ExternalReferenceRejectedException exception) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, exception.getMessage());
     }
 
     @ExceptionHandler(DependencyUnavailableException.class)

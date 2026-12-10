@@ -1,0 +1,27 @@
+- name: task
+  color: "1D76DB"
+  description: Planned implementation or verification work
+- name: bug
+  color: "D73A4A"
+  description: Something is broken or behaves incorrectly
+- name: documentation
+  color: "0075CA"
+  description: README, reports, runbooks, diagrams
+- name: ci-cd
+  color: "5319E7"
+  description: GitHub Actions, build, packaging, deployment
+- name: resilience
+  color: "FBCA04"
+  description: Retry, rate limiter, circuit breaker, fallback
+- name: observability
+  color: "0E8A16"
+  description: Metrics, logging, tracing, dashboards
+- name: cqrs
+  color: "B60205"
+  description: Commands, events, aggregate, projector, Axon
+- name: docker
+  color: "006B75"
+  description: Dockerfiles, Compose, containers, volumes
+- name: tests
+  color: "C2E0C6"
+  description: Unit, integration, E2E, Postman/Newman

@@ -1,0 +1,148 @@
+﻿{
+    "name":  "status",
+    "status":  "FAIL",
+    "startedAt":  "2026-12-10T16:17:45.9681570+01:00",
+    "finishedAt":  "2026-12-10T16:18:39.7182263+01:00",
+    "summary":  "Checks: 13, Failed: 13",
+    "checks":  [
+                   {
+                       "name":  "config-server",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:8888/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:8888/actuator/health",
+                                    "ms":  4377
+                                }
+                   },
+                   {
+                       "name":  "eureka",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:8761/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:8761/actuator/health",
+                                    "ms":  4085
+                                }
+                   },
+                   {
+                       "name":  "api-gateway",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9080/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9080/actuator/health",
+                                    "ms":  4084
+                                }
+                   },
+                   {
+                       "name":  "product",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9082/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9082/actuator/health",
+                                    "ms":  4074
+                                }
+                   },
+                   {
+                       "name":  "inventory",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9083/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9083/actuator/health",
+                                    "ms":  4063
+                                }
+                   },
+                   {
+                       "name":  "supplier",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9084/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9084/actuator/health",
+                                    "ms":  4068
+                                }
+                   },
+                   {
+                       "name":  "user",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9085/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9085/actuator/health",
+                                    "ms":  4067
+                                }
+                   },
+                   {
+                       "name":  "procurement",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9086/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9086/actuator/health",
+                                    "ms":  4075
+                                }
+                   },
+                   {
+                       "name":  "payment",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9087/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9087/actuator/health",
+                                    "ms":  4057
+                                }
+                   },
+                   {
+                       "name":  "prometheus",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9090/-/healthy",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9090/-/healthy",
+                                    "ms":  4059
+                                }
+                   },
+                   {
+                       "name":  "grafana",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:3000/api/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:3000/api/health",
+                                    "ms":  4081
+                                }
+                   },
+                   {
+                       "name":  "zipkin",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:9411/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:9411/actuator/health",
+                                    "ms":  4074
+                                }
+                   },
+                   {
+                       "name":  "axon",
+                       "passed":  false,
+                       "details":  "HTTP  http://localhost:8024/actuator/health",
+                       "data":  {
+                                    "status":  null,
+                                    "url":  "http://localhost:8024/actuator/health",
+                                    "ms":  4090
+                                }
+                   }
+               ],
+    "evidence":  [
+                     {
+                         "label":  "docker-compose-ps",
+                         "data":  ""
+                     }
+                 ],
+    "errors":  [
+
+               ]
+}

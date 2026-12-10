@@ -1,0 +1,87 @@
+# ---------------------------------------------------------------------------
+# Secrets and local environment
+# ---------------------------------------------------------------------------
+.env
+.env.local
+.env.*.local
+!.env.example
+*.pem
+*.key
+
+# ---------------------------------------------------------------------------
+# Java / Maven
+# ---------------------------------------------------------------------------
+target/
+build/
+out/
+*.class
+*.jar
+!**/.mvn/wrapper/maven-wrapper.jar
+!**/maven-wrapper.jar
+*.war
+*.ear
+hs_err_pid*
+replay_pid*
+
+# ---------------------------------------------------------------------------
+# Node / frontend
+# ---------------------------------------------------------------------------
+node_modules/
+frontend/dist/
+dist/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---------------------------------------------------------------------------
+# Monitoring: vendored binaries, archives and runtime data
+# (provisioning, dashboards, config and evidence files stay versioned)
+# ---------------------------------------------------------------------------
+monitoring/grafana/grafana-13.3.1/
+monitoring/grafana/*.zip
+monitoring/grafana/data/
+monitoring/grafana/verify-data/
+monitoring/prometheus/prometheus-3.16.0.windows-amd64/
+monitoring/prometheus/*.zip
+monitoring/prometheus/data/
+monitoring/zipkin/*.jar
+**/zipkin-server-*-exec.jar
+
+# ---------------------------------------------------------------------------
+# Logs, process files and temporary artifacts
+# ---------------------------------------------------------------------------
+*.log
+logs/
+!monitoring/**/evidence/**/*.log
+*.pid
+*.pid.lock
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
+.DS_Store
+Thumbs.db
+
+# ---------------------------------------------------------------------------
+# Test / tooling outputs
+# ---------------------------------------------------------------------------
+coverage/
+.nyc_output/
+test-results/
+playwright-report/
+newman/*.html
+newman/*.json
+!monitoring/evidence/newman/*.json
+!monitoring/evidence/newman/*.html
+
+# ---------------------------------------------------------------------------
+# IDE (workspace files only, project settings stay tracked)
+# ---------------------------------------------------------------------------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/*.log

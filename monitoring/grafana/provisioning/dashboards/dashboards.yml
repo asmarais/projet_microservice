@@ -1,0 +1,17 @@
+apiVersion: 1
+
+providers:
+  - name: achat-platform
+    orgId: 1
+    folder: Achat Platform
+    type: file
+    disableDeletion: true
+    updateIntervalSeconds: 10
+    allowUiUpdates: false
+    options:
+      # Grafana provisioning supports $VAR / ${VAR} only (no :default fallback),
+      # so the path is always supplied explicitly via the environment. The
+      # Compose file sets it to /var/lib/grafana/dashboards; local runs point it
+      # at the absolute dashboards directory.
+      path: ${GRAFANA_DASHBOARDS_PATH}
+      foldersFromFilesStructure: false

@@ -1,0 +1,158 @@
+# Prometheus scrape configuration for Docker Compose.
+# Services are local host processes, so targets use host.docker.internal.
+# For the local Windows process variant see prometheus.yml.
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  scrape_timeout: 10s
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: []
+
+rule_files: []
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["127.0.0.1:9090"]
+
+  - job_name: eureka-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9081"]
+        labels:
+          environment: local
+
+  - job_name: api-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9080"]
+        labels:
+          environment: local
+
+  - job_name: config-server
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9088"]
+        labels:
+          environment: local
+
+  - job_name: product-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9082", "host.docker.internal:9092"]
+        labels:
+          environment: local
+
+  - job_name: inventory-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9083"]
+        labels:
+          environment: local
+
+  - job_name: supplier-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9084"]
+        labels:
+          environment: local
+
+  - job_name: user-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9085"]
+        labels:
+          environment: local
+
+  - job_name: procurement-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9086"]
+        labels:
+          environment: local
+
+  - job_name: payment-service
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9087"]
+        labels:
+          environment: local
+
+  # ---------------------------------------------------------------------------
+  # Targets for the single root docker-compose.yml stack (project achat-platform).
+  # The jobs above are kept for the standalone monitoring/docker-compose.yml
+  # deployment against local host processes; these "-docker" jobs use Compose
+  # service DNS names on the achat-net network instead.
+  # ---------------------------------------------------------------------------
+  - job_name: prometheus-docker
+    static_configs:
+      - targets: ["prometheus:9090"]
+        labels:
+          environment: docker
+
+  - job_name: eureka-server-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["eureka:9081"]
+        labels:
+          environment: docker
+
+  - job_name: api-gateway-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["api-gateway:9080"]
+        labels:
+          environment: docker
+
+  - job_name: config-server-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["config-server:9088"]
+        labels:
+          environment: docker
+
+  - job_name: product-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["product-service:9082", "product-service-2:9082"]
+        labels:
+          environment: docker
+
+  - job_name: inventory-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["inventory-service:9083"]
+        labels:
+          environment: docker
+
+  - job_name: supplier-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["supplier-service:9084"]
+        labels:
+          environment: docker
+
+  - job_name: user-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["user-service:9085"]
+        labels:
+          environment: docker
+
+  - job_name: procurement-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["procurement-service:9086"]
+        labels:
+          environment: docker
+
+  - job_name: payment-service-docker
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["payment-service:9087"]
+        labels:
+          environment: docker

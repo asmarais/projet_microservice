@@ -95,6 +95,62 @@ spring:
               filters:
                 - StripPrefix=1
 
+            # ------------------------------------------------------------------
+            # OpenAPI / Swagger documentation routes (documentation only).
+            # Order -5 makes these more specific than the /api/** monolith fallback (0).
+            # StripPrefix=2 removes "/api/<service>" so the downstream service
+            # receives exactly "/v3/api-docs" or "/v3/api-docs/swagger-config".
+            # The gateway's own Swagger UI is served locally by springdoc at
+            # /swagger-ui.html and /v3/api-docs (no route required).
+            # ------------------------------------------------------------------
+            - id: docs-product-service
+              order: -5
+              uri: lb://PRODUCT-SERVICE
+              predicates:
+                - Path=/api/product/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
+            - id: docs-inventory-service
+              order: -5
+              uri: lb://INVENTORY-SERVICE
+              predicates:
+                - Path=/api/inventory/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
+            - id: docs-supplier-service
+              order: -5
+              uri: lb://SUPPLIER-SERVICE
+              predicates:
+                - Path=/api/supplier/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
+            - id: docs-user-service
+              order: -5
+              uri: lb://USER-SERVICE
+              predicates:
+                - Path=/api/user/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
+            - id: docs-procurement-service
+              order: -5
+              uri: lb://PROCUREMENT-SERVICE
+              predicates:
+                - Path=/api/procurement/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
+            - id: docs-payment-service
+              order: -5
+              uri: lb://PAYMENT-SERVICE
+              predicates:
+                - Path=/api/payment/v3/api-docs/**
+              filters:
+                - StripPrefix=2
+
             # Monolith fallback
             - id: monolith-fallback
               order: 0
@@ -106,6 +162,47 @@ spring:
 
 server:
   port: ${API_GATEWAY_PORT:8080}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+      base-path: /actuator
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  # Dedicated loopback-only management connector keeps actuator off the public
+  # gateway port. Prometheus scrapes from the same host.
+  server:
+    port: ${GATEWAY_MANAGEMENT_PORT:9080}
+    address: 127.0.0.1
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+      slo:
+        http.server.requests: 100ms,250ms,500ms,1s
+  tracing:
+    enabled: true
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:1.0}
+    propagation:
+      produce: W3C,B3
+      consume: W3C,B3,B3_MULTI
+    export:
+      enabled: true
+      zipkin:
+        endpoint: ${ZIPKIN_ENDPOINT:http://localhost:9411/api/v2/spans}
+
+# Trace/span IDs in logs for correlation with Zipkin.
+logging:
+  pattern:
+    level: "%5p [${spring.application.name:},%X{traceId:-},%X{spanId:-}]"
 
 eureka:
   client:

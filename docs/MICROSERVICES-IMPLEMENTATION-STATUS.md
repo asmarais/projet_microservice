@@ -11,6 +11,28 @@ approved receipt contract.
 configured, but are not evidence of source-data parity, production readiness,
 or an accepted cutover.
 
+## Assignment feature implementation (2026-11-18)
+
+The following assignment features were completed after the service matrix below
+was first written. Detailed evidence is in the linked reports at the repository
+root:
+
+| Feature | Outcome | Evidence |
+|---|---|---|
+| Resilience4j (retry 3×/500 ms, rate limiter 5 req/s, circuit breaker, fallbacks) | Implemented in Inventory, Procurement and Payment; verified | `RESILIENCE4J-IMPLEMENTATION-REPORT.md` |
+| Load balancing | Two Product instances registered in Eureka; gateway traffic distributed; verified | `LOAD-BALANCING-REPORT.md`, `load-balancing-evidence/` |
+| Micrometer + Prometheus | All backend targets UP; 11/11 metrics targets verified | `MONITORING-METRICS-REPORT.md`, `monitoring/prometheus/evidence/` |
+| Grafana | File-provisioned Prometheus datasource and 4 dashboards; env-only credentials; screenshots | `GRAFANA-MONITORING-REPORT.md`, `monitoring/grafana/evidence/screenshots/` |
+| Zipkin tracing | Micrometer Tracing across gateway + 6 business services; 5 multi-service traces, 7 Feign CLIENT spans | `ZIPKIN-TRACING-REPORT.md`, `monitoring/zipkin/evidence/` |
+| CQRS + Axon | Procurement only; event-sourced aggregate, commands/events/projector/query handlers, Flyway V3 event store, 18 tests + live MySQL REST lifecycle | `CQRS-AXON-IMPLEMENTATION-REPORT.md`, `CQRS-MODULE-CHOICE.md` |
+| Docker deployment | Root Compose with all apps, six independent MySQL DBs, Axon Server, Zipkin, Prometheus, Grafana and frontend | `DOCKER-DEPLOYMENT-GUIDE.md`, `docker-compose.yml` |
+| API documentation | Springdoc/OpenAPI per service, gateway doc routes, Postman collection | `SPRINGDOC-API-DOCUMENTATION.md`, `postman/` |
+
+Final end-to-end validation also exposed and fixed a live-only defect: Payment's
+Feign client serialised `LocalDate` query parameters in Jackson array form, so
+Procurement returned 400 and the legacy recovery-rate endpoint returned 422.
+The client now sends pre-formatted ISO strings; Payment's 14 tests still pass.
+
 The target architecture remains in
 [`migration/02-revised-target-architecture.md`](migration/02-revised-target-architecture.md);
 development rules are in
@@ -125,10 +147,10 @@ resolution; it did not fail dependency resolution or the builds.
    enforcement do not exist. Do not expose User/Payment or other sensitive
    writes publicly before security approval.
 5. **Procurement completeness:** Invoice-line persistence, typed response
-   mapping, Product lookup, and Product snapshots are implemented for line
-   details submitted to Procurement. Existing monolith invoice-line data has
-   not been migrated. Inventory receiving, approval lifecycle, durable
-   CQRS/Axon persistence, and durable integration facts remain unimplemented.
+   mapping, Product lookup, Product snapshots, and durable CQRS/Axon persistence
+   are implemented (see `CQRS-AXON-IMPLEMENTATION-REPORT.md`). Existing monolith
+   invoice-line data has not been migrated. Inventory receiving, approval
+   lifecycle, and durable cross-service integration facts remain unimplemented.
 6. **Cross-service contract readiness:** Supplier/User/Product and
    Payment/Procurement calls have caller-side H2 tests with Feign mocked, but
    lack live provider-consumer integration tests, authentication, and runtime
@@ -142,9 +164,14 @@ resolution; it did not fail dependency resolution or the builds.
    policy.
 8. **Supplier performance:** Metrics and projections are not implemented;
    source facts, definitions, and freshness policies remain undecided.
-9. **Operations/integration:** No deployment manifests, production health
-   checks, service-authenticated Config Server/Eureka, observability, or
-   Gateway runtime contract suite were added.
+9. **Operations/integration:** Local/assignment-grade deployment manifests,
+   health checks, Prometheus/Grafana/Zipkin observability and a Postman contract
+   collection now exist (root `docker-compose.yml` and the reports linked above).
+   Production-hardened secrets, service-authenticated Config Server/Eureka, a
+   Gateway runtime contract suite, and public exposure controls remain out of
+   scope and require separate approval. Docker daemon was unavailable in the
+   authoring environment, so the Compose stack was validated statically rather
+   than by starting containers.
 
 Do not treat green standalone builds or local route configuration as data
 parity, production readiness, service acceptance, or authorization to switch

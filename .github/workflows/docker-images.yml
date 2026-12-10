@@ -16,6 +16,8 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # Ten concurrent Maven builds triggered HTTP 429 from Maven Central.
+      max-parallel: 3
       matrix:
         include:
           - image: product-service

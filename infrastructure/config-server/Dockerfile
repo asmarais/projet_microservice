@@ -2,7 +2,7 @@
 # Build context: infrastructure/config-server.
 # The parent POM lives one level up, so Compose supplies it as the named
 # context "infra-parent" (see docker-compose.yml: additional_contexts).
-FROM eclipse-temurin:21-jdk AS builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /workspace
 COPY --from=infra-parent /pom.xml /workspace/pom.xml
 COPY pom.xml /workspace/config-server/pom.xml

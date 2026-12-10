@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Independent Maven project: build context is the procurement-service directory.
-FROM eclipse-temurin:21-jdk AS builder
+FROM maven:3.9-eclipse-temurin-21 AS builder
 WORKDIR /workspace
 COPY pom.xml ./
 COPY src ./src

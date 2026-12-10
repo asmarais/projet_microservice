@@ -7,6 +7,8 @@ import org.example.achat.payment.api.dto.InvoiceEligibilityResponse;
 import org.example.achat.payment.api.dto.InvoiceTotalResponse;
 import org.example.achat.payment.infrastructure.client.InvoiceClient;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.ratelimiter.RateLimiter;
+import io.github.resilience4j.ratelimiter.RateLimiterConfig;
 import io.github.resilience4j.ratelimiter.RateLimiterRegistry;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -18,6 +20,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.times;
@@ -165,17 +168,28 @@ class PaymentRuntimeEndpointTest {
 
     @Test
     void mapsRateLimitRejectionToUnavailableWithoutCallingProcurement() throws Exception {
-        var rateLimiter = rateLimiterRegistry.rateLimiter("procurementService");
-        for (int i = 0; i < 5; i++) {
-            assertThat(rateLimiter.acquirePermission()).isTrue();
+        // Replace the shared limiter with one whose single permit is consumed for
+        // an hour. This avoids racing the one-second window used in production.
+        RateLimiterConfig blockingConfig = RateLimiterConfig.custom()
+                .limitForPeriod(1)
+                .limitRefreshPeriod(Duration.ofHours(1))
+                .timeoutDuration(Duration.ofMillis(100))
+                .build();
+        rateLimiterRegistry.remove("procurementService");
+        RateLimiter blockingLimiter =
+                rateLimiterRegistry.rateLimiter("procurementService", blockingConfig);
+        assertThat(blockingLimiter.acquirePermission()).isTrue();
+        try {
+            HttpResponse<String> response = request("POST", "/reglements",
+                    "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
+                            + "\"dateReglement\":\"2026-06-05\",\"factureId\":14}");
+            assertThat(response.statusCode()).isEqualTo(503);
+            verify(invoiceClient, times(0)).getPaymentEligibility(14L);
+        } finally {
+            // Drop the blocking instance so the configured limiter is recreated
+            // for the remaining tests.
+            rateLimiterRegistry.remove("procurementService");
         }
-
-        HttpResponse<String> response = request("POST", "/reglements",
-                "{\"montantPaye\":1,\"montantRestant\":0,\"payee\":true,"
-                        + "\"dateReglement\":\"2026-06-05\",\"factureId\":14}");
-        assertThat(response.statusCode()).isEqualTo(503);
-        verify(invoiceClient, times(0)).getPaymentEligibility(14L);
-        Thread.sleep(1100);
     }
 
     private HttpResponse<String> request(String method, String path, String body) throws Exception {
